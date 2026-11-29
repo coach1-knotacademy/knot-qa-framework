@@ -52,11 +52,11 @@ El CP-106 (el operador no responde, BUG-04) no va en el DDT: es un solo dato. En
 
 Allure se muestra en una sola captura: necesita Java y no se puede instalar en sus equipos. El reporte HTML de Playwright trae lo mismo que pide negocio.
 
-## Lo preciso (las esperas, el «Y» y el «Entonces»)
+## Preguntas frecuentes (las esperas, el «Y» y el «Entonces»)
 
-- **Las esperas.** El `expect` sobre un localizador **reintenta hasta 5 segundos**; **30 es el límite de toda la prueba**. Los clics esperan a que el botón se pueda usar, dentro de esos 30. (playwright.dev/docs/test-timeouts)
-- **El «Y» en el Cuando.** **El «Y» es para leer mejor**. Cucumber no mira la palabra; los pasos corren en orden, uno por uno, y el «Y» no cambia ninguna espera. (cucumber.io/docs/gherkin/reference)
-- **El Entonces sin dato.** **Solo la A, la que tiene el dato** («ve el mensaje «El celular debe tener 10 dígitos y empezar por 3»»). Un «Entonces» que no se puede reprobar («el sistema responde correctamente») no es un esperado.
+- **¿Cuánto espera el `expect`?** El `expect` sobre un localizador **reintenta hasta 5 segundos**; **30 es el límite de toda la prueba**. Los clics esperan a que el botón se pueda usar, dentro de esos 30. (playwright.dev/docs/test-timeouts)
+- **¿El «Y» en el Cuando cambia algo?** **El «Y» es para leer mejor.** Cucumber no mira la palabra; los pasos corren en orden, uno por uno, y el «Y» no cambia ninguna espera. (cucumber.io/docs/gherkin/reference)
+- **¿«El sistema responde correctamente» sirve como Entonces?** **El Entonces lleva el dato** («ve el mensaje «El celular debe tener 10 dígitos y empezar por 3»»). Un «Entonces» que no se puede reprobar no es un esperado.
 - **Foto o video.** `innerText` espera a que aparezca el elemento y le toma una **foto**. `toHaveText` sigue mirando hasta que el texto sea el esperado: es un **video**. Para el comprobante, que ya no cambia, la foto sirve (así lo hace `PaginaRecargas.esperarResultado`); para el saldo, que se mueve, va el video.
 - **La clave.** Si la clave falta, la prueba falla. Nunca trae un valor por defecto en el código.
 - **En los escenarios.** En los escenarios del Banco Demo se escribe «el banco». Se diseña, no se pega.

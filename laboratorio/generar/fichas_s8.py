@@ -32,20 +32,23 @@ RESCATE_EJEMPLO = 'D · especificador · CP-104 · en equipo con ___ · Pruebo l
 RESCATE_NOTA = ('Las salas de la S7 no se graban ni se transcriben, y el revisor guarda solo en el navegador de quien escribe. '
                 'Si tu sala escribió algo, está en el chat de tu sala: cópialo al chat principal.')
 
-# ─────────────────────────── 6:12 · Las correcciones del instructor (de pie, una vez) ───────────────────────────
-CORRECCIONES_INTRO = 'Antes de seguir, tres correcciones mías del jueves.'
-CORRECCIONES = [
-  ('Las esperas', 'Dije que el `expect` espera 30 segundos.',
+# ─────────────────────────── 6:12 · Recordatorios: las preguntas frecuentes de la S7 ───────────────────────────
+# Decisión del instructor (29 nov): se presentan como recordatorios / preguntas frecuentes, no como errores de nadie.
+RECORDATORIOS_INTRO = 'Antes de seguir, tres recordatorios: las preguntas que más salieron el jueves.'
+RECORDATORIOS = [
+  ('Las esperas', '¿Cuánto espera el `expect`?',
    'El `expect` sobre un localizador **reintenta hasta 5 segundos**; **30 es el límite de toda la prueba**. Los clics esperan a que el botón se pueda usar, dentro de esos 30.',
    'playwright.dev/docs/test-timeouts'),
-  ('El «Y» en el Cuando', 'Dije que el «Y» en el Cuando hacía fallar la prueba.',
-   'Me equivoqué: **el «Y» es para leer mejor**. Cucumber no mira la palabra; los pasos corren en orden, uno por uno, y el «Y» no cambia ninguna espera.',
+  ('El «Y» en el Cuando', '¿El «Y» en el Cuando cambia algo?',
+   '**El «Y» es para leer mejor.** Cucumber no mira la palabra; los pasos corren en orden, uno por uno, y el «Y» no cambia ninguna espera.',
    'cucumber.io/docs/gherkin/reference'),
-  ('El Entonces sin dato', 'Dije que en el Entonces las dos eran correctas.',
-   '**Solo la A, la que tiene el dato** («ve el mensaje «El celular debe tener 10 dígitos y empezar por 3»»). Un «Entonces» que no se puede reprobar («el sistema responde correctamente») no es un esperado.',
+  ('El Entonces con dato', '¿«El sistema responde correctamente» sirve como Entonces?',
+   '**El Entonces lleva el dato** («ve el mensaje «El celular debe tener 10 dígitos y empezar por 3»»). Un «Entonces» que no se puede reprobar no es un esperado.',
    ''),
 ]
-CORRECCIONES_CIERRE = 'En QA, un error que se corrige a tiempo es un hallazgo; uno que se esconde llega a producción.'
+RECORDATORIOS_CIERRE = 'Las tres quedan en las preguntas frecuentes de la guía de estudio, con su fuente.'
+# Nombres anteriores (por compatibilidad con generadores viejos).
+CORRECCIONES_INTRO, CORRECCIONES, CORRECCIONES_CIERRE = RECORDATORIOS_INTRO, RECORDATORIOS, RECORDATORIOS_CIERRE
 FOTO_VIDEO = ('`innerText` espera a que aparezca el elemento y le toma una **foto**. `toHaveText` sigue mirando hasta que el texto sea el esperado: es un **video**. '
               'Para el comprobante, que ya no cambia, la foto sirve (así lo hace `PaginaRecargas.esperarResultado`); para el saldo, que se mueve, va el video.')
 PREGUNTA_FOTO_VIDEO = ('El saldo tarda 2 segundos en actualizarse. ¿Foto o video?',
@@ -237,7 +240,7 @@ BOLETO = [
 HORARIO = [
   ('5:50', 'Chats de sala de la S7 revisados; la tabla «Sala N → CP» lista en la página', '—', 'Las salas se crean en el momento, no antes'),
   ('6:00', '**Rescate** en el chat, antes de saludar', 'Una línea por persona', 'A las 6:12 cuentas en voz alta y lees los nombres que faltan'),
-  ('6:12', 'Las tres correcciones (de pie, una vez) · foto o video, a la vez', '1 letra (b)', CORRECCIONES_CIERRE),
+  ('6:12', 'Tres recordatorios (las preguntas frecuentes de la S7) · foto o video, a la vez', '1 letra (b)', RECORDATORIOS_CIERRE),
   ('6:17', 'Gancho · ficha del Esquema (3 min) · «¿cuántas pruebas salen?» a la vez · mírame en el revisor', '3 letras (b c a)', FRASE_GANCHO),
   ('6:28', 'Crear 5 salas con **Automáticamente** (aleatorio), límite de 18 min, y abrirlas. El número de sala dice el CP (Sala 2 = CP-104)', '—', 'Pega en el chat quien va primero en orden alfabético'),
   ('6:31', '**Salas, un tramo de 18 min:** los Ejemplos de su CP, con anuncios en el minuto 10 y en el 15', '«Sala X · CP · 0 errores · salen N pruebas»', ''),
@@ -250,7 +253,7 @@ HORARIO = [
   ('7:55', 'Colchón', '', 'Hasta las 8:00'),
 ]
 CORTE = 'Si vas tarde, se corta en este orden: la Rosetta → el error provocado → el bloque del reporte entero (queda la captura en la guía de estudio) → la vuelta (una sola sala).'
-NO_SE_CORTA = 'No se cortan nunca: el rescate, las correcciones, el tramo de salas, la pausa, el proyecto y el boleto.'
+NO_SE_CORTA = 'No se cortan nunca: el rescate, los recordatorios, el tramo de salas, la pausa, el proyecto y el boleto.'
 
 # ─────────────────────────── La guía de estudio: el índice del video de la S7 (de la transcripción) ───────────────────────────
 GUIA_S7 = {'s': 'S7', 'fecha': 'jue 26 nov', 'tema': 'Estructura del framework y Gherkin / BDD',

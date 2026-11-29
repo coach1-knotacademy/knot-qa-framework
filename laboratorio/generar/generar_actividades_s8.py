@@ -1,6 +1,6 @@
 """Genera laboratorio/actividades_S8.html (las actividades de la clase S8) y docs/datos-y-reportes.md.
 
-La página va en el orden de la clase (ver HORARIO en fichas_s8.py): el rescate, lo preciso (las correcciones de la S7),
+La página va en el orden de la clase (ver HORARIO en fichas_s8.py): el rescate, los recordatorios (preguntas frecuentes de la S7),
 la ficha del Esquema del escenario, «¿cuántas pruebas salen?», el revisor con Ejemplos (un CP por sala), tu proyecto,
 el reporte que lee negocio, la Rosetta, el boleto y el cierre.
 El contenido sale de fichas_s8.py, la misma fuente del deck y del kit de proyecto. El revisor se lee del repo
@@ -19,7 +19,7 @@ D = Path(__file__).parent
 sys.path.insert(0, str(D))
 from fichas_s7 import FILAS, VIAS, FRASE_PROYECTO, PROYECTO, GUIA, ACTIVIDADES as ACTIVIDADES_S7  # noqa: E402
 from fichas_s8 import (PAGES, REPO, CPS_PAGINA, TEMA, OBJETIVO, IDEA_FUERZA, FRASE_GANCHO, FRASE_CIERRE, REGLA_EJEMPLOS, FRASE_CHAT,  # noqa: E402
-                       RESCATE_MENSAJE, RESCATE_EJEMPLO, RESCATE_NOTA, CORRECCIONES, CORRECCIONES_CIERRE, FOTO_VIDEO,
+                       RESCATE_MENSAJE, RESCATE_EJEMPLO, RESCATE_NOTA, RECORDATORIOS, RECORDATORIOS_CIERRE, FOTO_VIDEO,
                        PREGUNTA_FOTO_VIDEO, PRECISION_CLAVE, PRECISION_BANCO, FICHA, CUANTAS, SALAS, CRITERIO_SALA,
                        ANUNCIO_10, ANUNCIO_15, CP_106_NOTA, PROYECTO_S8, PROYECTO_ESPECIFICADOR, VIA_ESPECIFICADOR,
                        REPORTE_PASOS, ERROR_PROVOCADO, ALLURE_NOTA, ROSETTA_DDT, ROSETTA_FRASE, BOLETO, HORARIO, FUENTES, a_html)
@@ -123,7 +123,7 @@ opciones_via = '<option value="">vía…</option>' + ''.join(
     f'<option value="{v["id"]} · {html.escape(v["nombre"].lower())}">{v["id"]} · {html.escape(v["nombre"])}</option>' for v in TODAS_LAS_VIAS)
 
 
-# ---------- Lo preciso: las correcciones, sin decir quién lo dijo ----------
+# ---------- Recordatorios: las preguntas frecuentes de la S7 (sin decir quién dijo qué) ----------
 def sin_autor(texto):
     """«Dije que el expect…» → «El expect…»; «Me equivoqué: el Y…» → «El Y…». En la página no se dice quién lo dijo."""
     t = re.sub(r'^(Dije que|Me equivoqué:)\s*', '', texto.strip())
@@ -137,10 +137,10 @@ def fuente(url):
 
 
 preciso_html = ''.join(
-    f'<tr><td class="oye" data-k="Se oyó"><b>{html.escape(t)}</b><br><span>«{a_html(sin_autor(dijo))}»</span></td>'
-    f'<td data-k="Lo preciso"><span class="flecha">→</span> {a_html(sin_autor(bien))}{fuente(url)}</td></tr>'
-    for t, dijo, bien, url in CORRECCIONES)
-for _, dijo, bien, _ in CORRECCIONES:
+    f'<tr><td class="oye" data-k="Pregunta frecuente"><b>{html.escape(t)}</b><br><span>{a_html(sin_autor(dijo))}</span></td>'
+    f'<td data-k="Respuesta"><span class="flecha">→</span> {a_html(sin_autor(bien))}{fuente(url)}</td></tr>'
+    for t, dijo, bien, url in RECORDATORIOS)
+for _, dijo, bien, _ in RECORDATORIOS:
     assert not re.search(r'\b(dije|me equivoqué|mías?)\b', sin_autor(dijo) + sin_autor(bien), re.I), 'Lo preciso no dice quién lo dijo'
 
 # ---------- Ficha ----------
@@ -486,10 +486,10 @@ HTML = f'''<!doctype html>
 
 <section id="preciso">
 <div class="card c-lav">
-<h2>Lo preciso · <span class="acc">tres correcciones de la S7</span></h2>
-<div class="meta"><span class="chip">{hora('Las tres correcciones')}</span></div>
-<table class="apilar preciso"><thead><tr><th>Se oyó</th><th>Lo preciso</th></tr></thead><tbody>{preciso_html}</tbody></table>
-<p class="frase-grande">{a_html(CORRECCIONES_CIERRE)}</p>
+<h2>Recordatorios · <span class="acc">preguntas frecuentes de la S7</span></h2>
+<div class="meta"><span class="chip">{hora('Tres recordatorios')}</span></div>
+<table class="apilar preciso"><thead><tr><th>Pregunta frecuente</th><th>Respuesta</th></tr></thead><tbody>{preciso_html}</tbody></table>
+<p class="frase-grande">{a_html(RECORDATORIOS_CIERRE)}</p>
 </div>
 <div class="grid2">
 <div class="card"><p class="paso">foto o video</p><p style="margin-top:0">{a_html(FOTO_VIDEO)}</p></div>
@@ -662,8 +662,8 @@ md += [f'| {s["sala"]} | {s["id"]} · {s["titulo"]} | {" · ".join("`" + c + "`"
 md += ['', CP_106_NOTA, '', '## El reporte que lee negocio', '', '| Paso | Qué se hace | Qué se ve |', '|---|---|---|']
 md += [f'| {p} | {q} | {v} |' for p, q, v in REPORTE_PASOS]
 md += ['', f'**El error provocado.** {ERROR_PROVOCADO}', '', ALLURE_NOTA, '',
-       '## Lo preciso (las esperas, el «Y» y el «Entonces»)', '']
-md += [f'- **{t}.** {sin_autor(bien)}' + (f' ({url})' if url else '') for t, _, bien, url in CORRECCIONES]
+       '## Preguntas frecuentes (las esperas, el «Y» y el «Entonces»)', '']
+md += [f'- **{q}** {sin_autor(bien)}' + (f' ({url})' if url else '') for _, q, bien, url in RECORDATORIOS]
 md += [f'- **Foto o video.** {FOTO_VIDEO}', f'- **La clave.** {PRECISION_CLAVE}', f'- **En los escenarios.** {PRECISION_BANCO}', '',
        '## Rosetta: una prueba por fila en Java + Cucumber o Serenity', '',
        '| La pieza | Gherkin (hoy) | En el banco (Java · Cucumber · Serenity) | Playwright |', '|---|---|---|---|']

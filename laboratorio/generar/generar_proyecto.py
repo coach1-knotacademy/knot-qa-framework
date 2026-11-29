@@ -447,7 +447,7 @@ def guia(base):
         + ''.join(f'<tr><td class="m">{e(m)}</td><td>{a_html(t)}</td></tr>' for m, t in g['video']) + '</tbody></table></div>'
         for g in GUIA_TODAS if g.get('video'))
 
-    preciso = ''.join(f'<tr><td class="oye" data-k="Se oye a veces"><span>«{a_html(o)}»</span></td><td data-k="Lo preciso"><span class="flecha">→</span> {a_html(p)}</td></tr>'
+    preciso = ''.join(f'<tr><td class="oye" data-k="La duda"><span>«{a_html(o)}»</span></td><td data-k="La respuesta"><span class="flecha">→</span> {a_html(p)}</td></tr>'
                       for o, p in LO_PRECISO)
     escalera = ''.join(
         f'<li class="peldano p{n + 1}"><span class="num">{n + 1}</span><div><b>{e(p)}</b><br><code>{e(ej)}</code><div class="nota">{a_html(c)}</div></div></li>'
@@ -457,7 +457,7 @@ def guia(base):
     cuerpo = f'''<h1>Guía de estudio · <span class="acc">repaso opcional</span></h1>
 <p class="lead">Lo esencial de cada sesión en una tarjeta: la idea, tres conceptos y dónde está el material. Úsala para repasar lo que quieras, cuando quieras.</p>
 <nav class="top" aria-label="Secciones">
-<a href="#sesiones">Sesión por sesión</a><a href="#preciso">Lo preciso</a><a href="#escalera">La escalera</a><a href="#cotejo">Lista de cotejo</a><a href="#autoevaluacion">Autoevaluación</a>
+<a href="#sesiones">Sesión por sesión</a><a href="#preciso">Preguntas frecuentes</a><a href="#escalera">La escalera</a><a href="#cotejo">Lista de cotejo</a><a href="#autoevaluacion">Autoevaluación</a>
 </nav>
 
 <section id="sesiones">
@@ -468,9 +468,9 @@ def guia(base):
 
 <section id="preciso">
 <div class="card c-lav">
-<h2>Lo <span class="acc">preciso</span></h2>
-<p>Frases que se oyen a veces y lo que es exacto.</p>
-<table class="apilar preciso"><thead><tr><th>Se oye a veces</th><th>Lo preciso</th></tr></thead><tbody>{preciso}</tbody></table>
+<h2>Preguntas <span class="acc">frecuentes</span></h2>
+<p>Las dudas que más salen en clase, con la respuesta exacta y, cuando la hay, su fuente.</p>
+<table class="apilar preciso"><thead><tr><th>La duda</th><th>La respuesta</th></tr></thead><tbody>{preciso}</tbody></table>
 </div>
 </section>
 
