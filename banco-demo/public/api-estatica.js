@@ -1,14 +1,20 @@
 // Versión en línea: el "servidor" corre dentro de tu navegador. Ningún dato sale de tu equipo.
-window.apiEstatica = (() => {
+//
+// crearApiEstatica(almacen, { esperar }) arma un "servidor" que guarda todo en el almacén que le pasen.
+// El Banco Demo en línea usa el localStorage del navegador (como siempre); el ejecutor de Gherkin le pasa
+// un almacén nuevo en memoria por escenario, así un escenario nunca ve los datos de otro ni los del banco en línea.
+window.crearApiEstatica = (almacen = localStorage, { esperar = (ms) => new Promise((listo) => setTimeout(listo, ms)) } = {}) => {
   const { calcularGmf, validarTransferencia, validarRecarga, hacerRecarga, RECARGA_CON_CODIGO } = window.ReglasBanco;
+  // Reglas nuevas (proyecto Gherkin): solo agregadas. Ver el final de reglas.js.
+  const { revisarCodigoDeIngreso, validarReglasNuevasDeTransferencia, registrarTransferencia, inscribirBeneficiario, moverReloj, minutosDelReloj, horaLegible } = window.ReglasBanco;
   const USUARIOS = {
     ana: { clave: 'Clave123', nombre: 'Ana Pérez' },
     luis: { clave: 'Clave123', nombre: 'Luis Gómez' },
     bloqueado: { clave: 'Clave123', nombre: 'Usuario Bloqueado', bloqueado: true },
   };
   const PRODUCTOS_V2 = { Ahorros: 'Ahorros', Corriente: 'Ahorros' };
-  const leer = (k, d) => JSON.parse(localStorage.getItem('demo:' + k) || JSON.stringify(d));
-  const guardar = (k, v) => localStorage.setItem('demo:' + k, JSON.stringify(v));
+  const leer = (k, d) => JSON.parse(almacen.getItem('demo:' + k) || JSON.stringify(d));
+  const guardar = (k, v) => almacen.setItem('demo:' + k, JSON.stringify(v));
   const azar = () => String(Math.floor(100000 + Math.random() * 900000));
   const r = (estado, datos) => ({ estado, datos });
 
@@ -32,7 +38,10 @@ window.apiEstatica = (() => {
     }
     if (camino === '/api/otp') {
       const desafio = leer('desafio:' + cuerpo.idDesafio, null);
-      if (!desafio || desafio.codigo !== String(cuerpo.codigo)) return r(401, { error: 'Código incorrecto' });
+      if (!desafio) return r(401, { error: 'Código incorrecto' });
+      // Regla nueva (a): al tercer código fallido, ese código queda bloqueado (los intentos 1 y 2 dicen lo mismo de siempre).
+      const rechazo = revisarCodigoDeIngreso(desafio, cuerpo.codigo);
+      if (rechazo) { guardar('desafio:' + cuerpo.idDesafio, desafio); return r(rechazo.estado, rechazo.datos); }
       const token = azar();
       guardar('sesion:' + token, { usuario: desafio.usuario, cuentas: [
         { numero: '1000000001', tipo: 'Ahorros', saldo: 1500000 },
@@ -42,11 +51,11 @@ window.apiEstatica = (() => {
     }
     if (camino === '/api/buzon') return r(200, leer('buzon:' + url.searchParams.get('usuario'), []));
 
-    const token = localStorage.getItem('token');
+    const token = almacen.getItem('token');
     const sesion = leer('sesion:' + token, null);
     if (!sesion) return r(401, { error: 'Sesión no válida' });
     if (camino === '/api/cuentas') {
-      await new Promise((listo) => setTimeout(listo, 600));
+      await esperar(600);
       return r(200, sesion.cuentas);
     }
     if (camino === '/api/v2/cuentas') {
@@ -59,10 +68,28 @@ window.apiEstatica = (() => {
       if (!cuenta) return r(400, { error: 'La cuenta de origen no existe' });
       const error = validarTransferencia({ origen, destino, monto, saldo: cuenta.saldo });
       if (error) return r(400, { error });
+      // Reglas nuevas (b) y (c), DESPUÉS de las de siempre: beneficiario en espera y tope diario.
+      const nueva = validarReglasNuevasDeTransferencia(sesion, { destino: String(destino), monto });
+      if (nueva) return r(400, { error: nueva });
       const gmf = calcularGmf(monto);
       cuenta.saldo -= cuenta.tipo === 'Corriente' ? monto : monto + gmf;
+      // Regla nueva (d): pasada la hora de corte agrega «programada» y su mensaje; antes del corte la respuesta es la de siempre.
+      const corte = registrarTransferencia(sesion, monto);
       guardar('sesion:' + token, sesion);
-      return r(201, { comprobante: azar(), monto, gmf, total: monto + gmf, saldo: cuenta.saldo });
+      return r(201, { comprobante: azar(), monto, gmf, total: monto + gmf, saldo: cuenta.saldo, ...corte });
+    }
+    if (camino === '/api/beneficiarios') {
+      // Regla nueva (c): inscribir un beneficiario. Se le puede transferir 30 minutos después (del reloj de pruebas).
+      const { estado, datos } = inscribirBeneficiario(sesion, cuerpo);
+      guardar('sesion:' + token, sesion);
+      return r(estado, datos);
+    }
+    if (camino === '/api/pruebas/reloj') {
+      // Ambiente de pruebas: el reloj de la sesión, como el buzón de SMS. { hora: '20:15' } o { minutos: 30 }.
+      const error = moverReloj(sesion, cuerpo);
+      if (error) return r(400, { error });
+      guardar('sesion:' + token, sesion);
+      return r(200, { hora: horaLegible(minutosDelReloj(sesion)) });
     }
     if (camino === '/api/recargas' || camino === '/api/recargas/confirmar') {
       let recarga = cuerpo;
@@ -79,14 +106,15 @@ window.apiEstatica = (() => {
       } else {
         const desafio = leer('recarga:' + cuerpo.idDesafio, null);
         if (!desafio || desafio.token !== token || desafio.codigo !== String(cuerpo.codigo)) return r(401, { error: 'Código incorrecto' });
-        localStorage.removeItem('demo:recarga:' + cuerpo.idDesafio);
+        almacen.removeItem('demo:recarga:' + cuerpo.idDesafio);
         recarga = desafio.recarga;
       }
       const { estado, demora, datos } = hacerRecarga(sesion, recarga, azar());
       guardar('sesion:' + token, sesion);
-      await new Promise((listo) => setTimeout(listo, demora));
+      await esperar(demora);
       return r(estado, datos);
     }
     return r(404, { error: 'No existe' });
   };
-})();
+};
+window.apiEstatica = window.crearApiEstatica(localStorage);

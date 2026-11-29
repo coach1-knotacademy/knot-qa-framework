@@ -118,7 +118,7 @@ SIN_INSTALAR = [
 PROYECTO_S9 = ('**Una falla provocada en tu CP y clasificada**: cambia una fila de tu tabla de la S8 (un esperado, un dato) o rompe algo a propósito, '
                'mira el rojo y di su caja con su evidencia. Arma tu **lámina de la falla** con la plantilla. '
                'Pega en el chat principal: «Mi CP · falla: ___ · caja: ___ · evidencia: ___».')
-PROYECTO_ESPECIFICADOR = 'Si vas por la vía de especificador, ya tienes tu prueba hecha: cambia una fila de tus Ejemplos y predice el rojo antes de correrlo.'
+PROYECTO_ESPECIFICADOR = 'Si vas por la vía de especificador, tu escenario ya corre en el ejecutor de Gherkin: cambia una fila de tus Ejemplos, predice el rojo y después ejecútalo.'
 
 # ─────────────────────────── 7:27 · El modelo del instructor (3 min, cronometrado) y el ensayo ───────────────────────────
 MODELO = [
@@ -142,7 +142,7 @@ LAMINAS_S10 = [
   ('5 · La decisión y el límite', 'Una decisión de diseño y su porqué, y qué NO automatizaste y por qué.'),
   ('6 · El lunes', 'Qué harías el lunes en tu equipo con esto.'),
 ]
-CREDITOS_NOTA = 'Si vas por la vía de especificador, la lámina 1 lleva la línea de créditos: «Escenarios, datos y aceptación: ___ · Código: instructor, con ayuda de IA».'
+CREDITOS_NOTA = 'Si vas por la vía de especificador, la lámina 1 lleva la línea de créditos: «Escenarios, datos y aceptación: ___ · Código de los pasos: el catálogo del curso (y el instructor, si agregó uno)».'
 FORMATO_S10 = ('Individual: unos 6 minutos más 2 de preguntas. En equipo (2 a 4 personas): unos 12 minutos más 3, y cada persona presenta su CP. '
                'La demo es el reporte ya generado y las capturas, no una corrida en vivo.')
 

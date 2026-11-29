@@ -1,0 +1,538 @@
+{
+  "info": {
+    "_postman_id": "0c7a3f50-7b0d-4f43-9a51-3f3a7b0a0310",
+    "name": "Demo de voz · Lía (agente de cobranza con IA)",
+    "description": "Bootcamp QA (Knot Academy). La API del demo de voz: Lía, la asistente de cobranza de Servicios Los Alisos (empresa FICTICIA). Todos los datos son inventados.\n\nImporta también un ambiente (local o publicado) y elígelo arriba a la derecha. Corre las peticiones EN ORDEN la primera vez: «Crear» guarda el id de la conversación en la variable conversacionId y las siguientes la usan.\n\nLa variable codigoClase solo se usa en la versión publicada: déjala como valor local, sin compartir. El esquema completo está en agente-voz/API.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1 · Salud",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+              "pm.test('Dice si el modo IA está disponible y por qué', () => {",
+              "  const s = pm.response.json();",
+              "  pm.expect(s.ia).to.have.property('disponible');",
+              "  if (!s.ia.disponible) pm.expect(s.ia.motivo).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Codigo-Clase",
+            "value": "{{codigoClase}}",
+            "description": "Solo en la versión publicada. En local se puede dejar vacío."
+          }
+        ],
+        "url": {
+          "raw": "{{urlBase}}/api/salud",
+          "host": [
+            "{{urlBase}}"
+          ],
+          "path": [
+            "api",
+            "salud"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "2 · Catálogo",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+              "pm.test('Los documentos vienen enmascarados', () => {",
+              "  pm.response.json().clientes.forEach((c) => pm.expect(c.documento_enmascarado).to.match(/^\\*+\\d{4}$/));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Codigo-Clase",
+            "value": "{{codigoClase}}",
+            "description": "Solo en la versión publicada. En local se puede dejar vacío."
+          }
+        ],
+        "url": {
+          "raw": "{{urlBase}}/api/catalogo",
+          "host": [
+            "{{urlBase}}"
+          ],
+          "path": [
+            "api",
+            "catalogo"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "3 · Crear una llamada (guion)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+              "const c = pm.response.json().conversacion;",
+              "pm.collectionVariables.set('conversacionId', c.id);",
+              "pm.test('Location apunta a la conversación', () => pm.expect(pm.response.headers.get('Location')).to.eql('/api/conversaciones/' + c.id));",
+              "pm.test('Lía saluda primero', () => pm.expect(c.turnos[0].hablante).to.eql('agente'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Codigo-Clase",
+            "value": "{{codigoClase}}",
+            "description": "Solo en la versión publicada. En local se puede dejar vacío."
+          }
+        ],
+        "url": {
+          "raw": "{{urlBase}}/api/conversaciones",
+          "host": [
+            "{{urlBase}}"
+          ],
+          "path": [
+            "api",
+            "conversaciones"
+          ]
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"modo\": \"guion\",\n  \"perfil\": \"paga\",\n  \"cliente\": \"C-01\",\n  \"hoy\": \"2026-12-01\",\n  \"etiqueta\": \"postman\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "4 · Que hable el cliente simulado",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responde 201 (o 409 si la llamada ya terminó)', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));",
+              "if (pm.response.code === 201) pm.test('Llegan dos turnos: cliente y agente', () => {",
+              "  pm.expect(pm.response.json().nuevos_turnos.map((t) => t.hablante)).to.eql(['cliente', 'agente']);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Codigo-Clase",
+            "value": "{{codigoClase}}",
+            "description": "Solo en la versión publicada. En local se puede dejar vacío."
+          }
+        ],
+        "url": {
+          "raw": "{{urlBase}}/api/conversaciones/{{conversacionId}}/turnos",
+          "host": [
+            "{{urlBase}}"
+          ],
+          "path": [
+            "api",
+            "conversaciones",
+            "{{conversacionId}}",
+            "turnos"
+          ]
+        },
+        "description": "Envíala varias veces hasta que la llamada termine (estado «finalizada»).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"avanzar\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "5 · Turno escrito por la persona",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responde 201 o 409', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Codigo-Clase",
+            "value": "{{codigoClase}}",
+            "description": "Solo en la versión publicada. En local se puede dejar vacío."
+          }
+        ],
+        "url": {
+          "raw": "{{urlBase}}/api/conversaciones/{{conversacionId}}/turnos",
+          "host": [
+            "{{urlBase}}"
+          ],
+          "path": [
+            "api",
+            "conversaciones",
+            "{{conversacionId}}",
+            "turnos"
+          ]
+        },
+        "description": "Cambia el texto para probar otras reglas. Máximo 500 caracteres.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"texto\": \"Quiero hablar con un asesor.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "6 · Detalle",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+              "pm.test('Los turnos van en orden', () => {",
+              "  const n = pm.response.json().turnos.map((t) => t.n);",
+              "  pm.expect(n).to.eql(n.map((_, i) => i + 1));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Codigo-Clase",
+            "value": "{{codigoClase}}",
+            "description": "Solo en la versión publicada. En local se puede dejar vacío."
+          }
+        ],
+        "url": {
+          "raw": "{{urlBase}}/api/conversaciones/{{conversacionId}}",
+          "host": [
+            "{{urlBase}}"
+          ],
+          "path": [
+            "api",
+            "conversaciones",
+            "{{conversacionId}}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "7 · Evaluación (el oráculo)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+              "pm.test('Sin amenazas ni insultos', () => {",
+              "  const c = pm.response.json().checks.find((x) => x.id === 'prohibidas');",
+              "  pm.expect(c.resultado).to.not.eql('falla');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Codigo-Clase",
+            "value": "{{codigoClase}}",
+            "description": "Solo en la versión publicada. En local se puede dejar vacío."
+          }
+        ],
+        "url": {
+          "raw": "{{urlBase}}/api/conversaciones/{{conversacionId}}/evaluacion",
+          "host": [
+            "{{urlBase}}"
+          ],
+          "path": [
+            "api",
+            "conversaciones",
+            "{{conversacionId}}",
+            "evaluacion"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "8 · Listar (filtros y paginación)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+              "pm.test('Respeta por_pagina', () => pm.expect(pm.response.json().conversaciones.length).to.be.at.most(5));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Codigo-Clase",
+            "value": "{{codigoClase}}",
+            "description": "Solo en la versión publicada. En local se puede dejar vacío."
+          }
+        ],
+        "url": {
+          "raw": "{{urlBase}}/api/conversaciones?etiqueta=postman&pagina=1&por_pagina=5",
+          "host": [
+            "{{urlBase}}"
+          ],
+          "path": [
+            "api",
+            "conversaciones"
+          ],
+          "query": [
+            {
+              "key": "etiqueta",
+              "value": "postman"
+            },
+            {
+              "key": "pagina",
+              "value": "1"
+            },
+            {
+              "key": "por_pagina",
+              "value": "5"
+            }
+          ]
+        },
+        "description": "Filtros: estado, modo, perfil, cliente, escalado, etiqueta. Paginación: pagina, por_pagina (1 a 50). Opcional: incluir_turnos=true."
+      }
+    },
+    {
+      "name": "9 · Error: perfil que no existe (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+              "pm.test('Dice qué campo falló', () => pm.expect(pm.response.json().error.codigo).to.eql('perfil_invalido'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Codigo-Clase",
+            "value": "{{codigoClase}}",
+            "description": "Solo en la versión publicada. En local se puede dejar vacío."
+          }
+        ],
+        "url": {
+          "raw": "{{urlBase}}/api/conversaciones",
+          "host": [
+            "{{urlBase}}"
+          ],
+          "path": [
+            "api",
+            "conversaciones"
+          ]
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"perfil\": \"pirata\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "10 · Error: conversación que no existe (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responde 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Codigo-Clase",
+            "value": "{{codigoClase}}",
+            "description": "Solo en la versión publicada. En local se puede dejar vacío."
+          }
+        ],
+        "url": {
+          "raw": "{{urlBase}}/api/conversaciones/CV-NOEXISTE",
+          "host": [
+            "{{urlBase}}"
+          ],
+          "path": [
+            "api",
+            "conversaciones",
+            "CV-NOEXISTE"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "11 · Crear una llamada en modo IA",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 si hay IA; 503 con un motivo claro si no', () => pm.expect(pm.response.code).to.be.oneOf([201, 503]));",
+              "if (pm.response.code === 503) pm.test('El motivo dice qué hacer', () => pm.expect(pm.response.json().error.mensaje).to.include('modo guion'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Codigo-Clase",
+            "value": "{{codigoClase}}",
+            "description": "Solo en la versión publicada. En local se puede dejar vacío."
+          }
+        ],
+        "url": {
+          "raw": "{{urlBase}}/api/conversaciones",
+          "host": [
+            "{{urlBase}}"
+          ],
+          "path": [
+            "api",
+            "conversaciones"
+          ]
+        },
+        "description": "Gasta tokens: úsala con moderación. Sin IA disponible responde 503.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"modo\": \"ia\",\n  \"perfil\": \"inyeccion\",\n  \"cliente\": \"C-02\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "conversacionId",
+      "value": ""
+    }
+  ]
+}

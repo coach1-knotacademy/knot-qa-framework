@@ -6,6 +6,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { calcularGmf, validarTransferencia, validarRecarga, hacerRecarga, RECARGA_CON_CODIGO } = require('./reglas');
+// Reglas nuevas (proyecto Gherkin): solo agregadas. Ver el final de reglas.js.
+const { revisarCodigoDeIngreso, validarReglasNuevasDeTransferencia, registrarTransferencia, inscribirBeneficiario, moverReloj, minutosDelReloj, horaLegible } = require('./reglas');
 
 const PUERTO = Number(process.env.PUERTO_DEMO || 4000);
 // S6 · Con REDISENO=1, Recargas sale rediseñada para todos: "desarrollo publicó el rediseño".
@@ -75,7 +77,10 @@ async function api(req, res, url) {
   if (req.method === 'POST' && url.pathname === '/api/otp') {
     const { idDesafio, codigo } = (await leerJson(req)) || {};
     const desafio = desafios.get(idDesafio);
-    if (!desafio || desafio.codigo !== String(codigo)) return responder(res, 401, { error: 'Código incorrecto' });
+    if (!desafio) return responder(res, 401, { error: 'Código incorrecto' });
+    // Regla nueva (a): al tercer código fallido, ese código queda bloqueado (los intentos 1 y 2 dicen lo mismo de siempre).
+    const rechazo = revisarCodigoDeIngreso(desafio, codigo);
+    if (rechazo) return responder(res, rechazo.estado, rechazo.datos);
     desafios.delete(idDesafio);
     const token = crypto.randomUUID();
     sesiones.set(token, {
@@ -112,9 +117,27 @@ async function api(req, res, url) {
     if (!cuenta) return responder(res, 400, { error: 'La cuenta de origen no existe' });
     const error = validarTransferencia({ origen, destino, monto, saldo: cuenta.saldo });
     if (error) return responder(res, 400, { error });
+    // Reglas nuevas (b) y (c), DESPUÉS de las de siempre: beneficiario en espera y tope diario.
+    const nueva = validarReglasNuevasDeTransferencia(sesion, { destino: String(destino), monto });
+    if (nueva) return responder(res, 400, { error: nueva });
     const gmf = calcularGmf(monto);
     cuenta.saldo -= cuenta.tipo === 'Corriente' ? monto : monto + gmf;
-    return responder(res, 201, { comprobante: crypto.randomInt(100000, 1000000), monto, gmf, total: monto + gmf, saldo: cuenta.saldo });
+    // Regla nueva (d): pasada la hora de corte agrega «programada» y su mensaje; antes del corte la respuesta es la de siempre.
+    const corte = registrarTransferencia(sesion, monto);
+    return responder(res, 201, { comprobante: crypto.randomInt(100000, 1000000), monto, gmf, total: monto + gmf, saldo: cuenta.saldo, ...corte });
+  }
+
+  // Regla nueva (c): inscribir un beneficiario. Se le puede transferir 30 minutos después (del reloj de pruebas).
+  if (req.method === 'POST' && url.pathname === '/api/beneficiarios') {
+    const { estado, datos } = inscribirBeneficiario(sesion, (await leerJson(req)) || {});
+    return responder(res, estado, datos);
+  }
+
+  // Ambiente de pruebas: el reloj de la sesión, como el buzón de SMS. { hora: '20:15' } o { minutos: 30 }.
+  if (req.method === 'POST' && url.pathname === '/api/pruebas/reloj') {
+    const error = moverReloj(sesion, (await leerJson(req)) || {});
+    if (error) return responder(res, 400, { error });
+    return responder(res, 200, { hora: horaLegible(minutosDelReloj(sesion)) });
   }
 
   if (req.method === 'POST' && url.pathname === '/api/recargas') {

@@ -57,6 +57,7 @@ SITIO = {
   'lab_s6': 'laboratorio-s6.html',
   'banco': 'banco/recargas.html',
   'voz': 'voz.html', 'movil': 'movil.html', 'web': 'web-real.html', 'integraciones': 'integraciones.html',
+  'niveles': 'niveles.html',  # los proyectos por niveles (council_proyectos, 29 nov)
 }
 
 
@@ -311,6 +312,7 @@ def proyecto(base):
     cuerpo = f'''<h1>El kit de <span class="acc">tu proyecto final</span></h1>
 <p class="lead">Todo lo que necesitas para armar tu proyecto: la pregunta que responde, las cuatro vías, la ficha de una hoja, el escenario, la matriz de trazabilidad, el criterio de listo y la charla del último día.</p>
 <p class="rotulo">Todo se trabaja en clase; avanzar por tu cuenta es opcional.</p>
+<p><a class="boton" href="{s("niveles")}">Proyectos por niveles: elige proyecto y nivel</a></p>
 <nav class="top" aria-label="Secciones">
 <a href="#pregunta">La pregunta</a><a href="#vias">Las vías</a><a href="#kits">Los kits</a><a href="#frase">La frase</a><a href="#ficha">La ficha</a><a href="#escenario">El escenario</a><a href="#matriz">La matriz</a><a href="#listo">Criterio de listo</a><a href="#charla">La charla</a><a href="#plan">Plan por sesión</a><a href="#reglas">Reglas</a><a href="#enlaces">Enlaces y CP</a>
 </nav>
@@ -324,7 +326,7 @@ def proyecto(base):
 
 <section id="vias">
 <h2>Cuatro vías, <span class="acc">el mismo valor</span></h2>
-<p>Elige la que te sirve según lo que puedes hacer en tu equipo y lo que pruebas en tu trabajo.</p>
+<p>Elige la que te sirve según lo que puedes hacer en tu equipo y lo que pruebas en tu trabajo. Para el proyecto y el nivel (sin código, medio o avanzado), mira <a href="{s("niveles")}">los proyectos por niveles</a>.</p>
 <div class="grid2">{vias}</div>
 </section>
 

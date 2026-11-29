@@ -58,10 +58,21 @@ Explicación y diagrama: [`docs/arquitectura.md`](docs/arquitectura.md). Para ve
 | S4 | Principios SOLID | `src/legado` y `tests/retos-s04` · [retos/S04.md](retos/S04.md) |
 | S5 | Patrones de diseño | Page Object, Factory (`src/datos/fabrica*.ts`), Screenplay (`src/screenplay`) y un sitio real (`src/sitios/parabank`) · [retos/S05.md](retos/S05.md) |
 | S6 | Configuración y localizadores | `src/config` (ambientes) y `src/paginas` (localizadores robustos) |
-| S7 | BDD | `features/` con escenarios Gherkin que llaman a `src/flujos` |
-| S8 | Datos de prueba y Allure | `src/datos` (CSV y generadores) y reporte Allure |
-| S9 | Logging | `src/soporte` (bitácora de cada paso) |
-| S10 | CI/CD | `.github/workflows` (pipeline completo) |
+| S7 | Gherkin y BDD | `especificaciones/` (escenarios con `@CP-xxx`), cada paso es un `test.step`, y la tarea `RecargarDesdeLaPantalla` · [retos/S07.md](retos/S07.md) |
+| S8 | Una prueba, muchos datos | Esquema del escenario con Ejemplos, tablas en `src/datos/fabricaDeRecargas.ts` y `tests/recargas/CP-104-limites.spec.ts` · [retos/S08.md](retos/S08.md) |
+| S9 | Triage, registro y CI | `tests/triage-s09/` (proyecto `triage`), `src/soporte/registro.ts` y `.github/workflows/pruebas.yml` leído · [retos/S09.md](retos/S09.md) |
+| S10 | Presentaciones | La plantilla de láminas en Pages (`laminas-s10.html`) |
+
+## Proyectos
+
+Hay cuatro proyectos y tres niveles (sin código, medio y avanzado). La guía completa está en Pages: `niveles.html`.
+
+| Proyecto | Dónde | Sin instalar | Con Node |
+|---|---|---|---|
+| Gherkin sobre el Banco Demo | `laboratorio/catalogo-pasos.js` · [docs/ejecutor-gherkin.md](docs/ejecutor-gherkin.md) | `ejecutor-gherkin.html`: escribes el escenario y lo ejecutas con el catálogo de pasos | `npm.cmd run gherkin` corre los `.feature` en Playwright |
+| Agente de voz (cobranza, datos ficticios) | [agente-voz/README.md](agente-voz/README.md) | `agente-voz.html`: la llamada en modo guion y la consola de API | `cd agente-voz` · `npm.cmd install` · `npm.cmd start` (API y modo IA con la clave en `.env`) |
+| Móvil con Appium | [movil-reto/RETO.md](movil-reto/RETO.md) | `reto-movil.html`: los hitos y el plan B | `cd movil-reto` · `npm.cmd install` · `npm.cmd run app` · `npm.cmd run humo` |
+| Integraciones | `integraciones.html` y `niveles.html` | Copiar el reporte del ejecutor o el JSON de una llamada a Trello o Jira | `node scripts/reportar-a-trello.js` (en ensayo; `--publicar` con las claves en `.env`) |
 
 ## Puntos de partida
 

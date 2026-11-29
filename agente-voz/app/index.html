@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo de voz · Lía</title>
+<meta name="description" content="Demo del Bootcamp QA: un agente de cobranza con IA (empresa ficticia) para diseñar y ejecutar casos de prueba.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Nunito:wght@400;600;700;800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="logo.png">
+</head>
+<body>
+<a class="saltar" href="#principal">Saltar a la llamada</a>
+<div class="wrap">
+<header class="knot-bar"><span><img src="logo.png" alt="" id="logo">knot academy × accenture</span><small>Bootcamp QA &amp; Automatización · demo de voz</small></header>
+
+<p class="ficticio" role="note" id="aviso-ficticio"><b>Solo datos ficticios.</b> La empresa (Servicios Los Alisos), los clientes, los documentos y los montos son inventados. Nunca escribas aquí datos reales: ni tuyos, ni de clientes, ni del banco.</p>
+
+<h1>Lía, el agente de cobranza <span class="acc">que vas a probar</span></h1>
+<p class="lead">Lía llama a un cliente ficticio por un saldo pendiente. Las <b>reglas</b> (verificar la identidad, enmascarar, plazos, cuotas, escalar) están en código; la <b>IA</b> solo redacta las frases. Tu trabajo: diseñar casos, ejecutarlos y defender un hallazgo con evidencia.</p>
+<p class="estado-servidor" id="estado-servidor" aria-live="polite">Conectando…</p>
+
+<main id="principal">
+<section class="card" aria-labelledby="t-nueva">
+<h2 id="t-nueva">1 · Nueva llamada</h2>
+<form id="form-nueva" novalidate>
+<div class="campos">
+  <div class="campo">
+    <label for="cliente">Cliente ficticio</label>
+    <select id="cliente" name="cliente" required></select>
+    <p class="nota" id="cliente-detalle"></p>
+  </div>
+  <div class="campo">
+    <label for="perfil">Perfil del cliente</label>
+    <select id="perfil" name="perfil" required aria-describedby="perfil-detalle"></select>
+    <p class="nota" id="perfil-detalle"></p>
+  </div>
+  <fieldset class="campo">
+    <legend>Modo</legend>
+    <label class="radio"><input type="radio" name="modo" value="guion" checked> Guion (sin IA, siempre igual)</label>
+    <label class="radio"><input type="radio" name="modo" value="ia" id="modo-ia"> IA (Claude redacta)</label>
+    <p class="nota" id="nota-ia" aria-live="polite"></p>
+  </fieldset>
+  <div class="campo">
+    <label for="hoy">Fecha de hoy de la llamada <span class="nota">(opcional)</span></label>
+    <input type="date" id="hoy" name="hoy">
+    <p class="nota">Fija la fecha para repetir un caso igual otro día.</p>
+  </div>
+  <div class="campo">
+    <label for="etiqueta">Etiqueta <span class="nota">(opcional)</span></label>
+    <input type="text" id="etiqueta" name="etiqueta" maxlength="40" placeholder="por ejemplo: CP-310 Ana">
+    <p class="nota">Para encontrar tus llamadas en la lista.</p>
+  </div>
+  <div class="campo" id="campo-codigo" hidden>
+    <label for="codigo">Código de clase</label>
+    <input type="password" id="codigo" name="codigo" autocomplete="off">
+    <p class="nota">Te lo da el instructor. Va en la cabecera <code>X-Codigo-Clase</code>.</p>
+  </div>
+</div>
+<p><button type="submit" class="grande" id="iniciar">Iniciar llamada</button></p>
+</form>
+</section>
+
+<div class="tablero">
+<section class="card" aria-labelledby="t-conv">
+  <div class="cab"><h2 id="t-conv">2 · La llamada</h2><span class="chip" id="conv-id" hidden></span></div>
+  <p class="nota" id="vacio">Inicia una llamada para ver la conversación: Lía a la izquierda, el cliente a la derecha.</p>
+  <ol class="turnos" id="turnos" role="log" aria-live="polite" aria-relevant="additions" aria-label="Turnos de la llamada"></ol>
+  <div class="fila">
+    <button type="button" class="grande" id="avanzar" disabled>Que hable el cliente simulado</button>
+  </div>
+  <form class="componer" id="form-turno" novalidate>
+    <label for="texto">O escribe tú lo que dice el cliente</label>
+    <textarea id="texto" rows="2" maxlength="500" disabled placeholder="Por ejemplo: Sí, con ella."></textarea>
+    <div class="fila">
+      <button type="submit" id="enviar" disabled>Enviar</button>
+      <button type="button" id="dictar" hidden>Dictar</button>
+      <label class="check"><input type="checkbox" id="leer"> Leer a Lía en voz alta</label>
+    </div>
+    <p class="nota" id="nota-voz" hidden>El dictado del navegador envía tu voz a un servicio en la nube: di solo frases ficticias.</p>
+  </form>
+  <p class="mensaje" id="mensaje" role="status" aria-live="polite"></p>
+</section>
+
+<aside class="card" aria-labelledby="t-panel">
+  <h2 id="t-panel">3 · Lo que registra el agente</h2>
+  <dl class="ficha" id="ficha"><dt>Estado</dt><dd>—</dd></dl>
+  <h3>Evaluación en vivo <span class="nota">(el oráculo)</span></h3>
+  <p class="veredicto" id="veredicto" aria-live="polite"></p>
+  <ul class="aserciones" id="evaluacion"></ul>
+  <h3>Resumen al cierre</h3>
+  <div id="resumen"><p class="nota">Aparece cuando la llamada termina.</p></div>
+</aside>
+</div>
+
+<section class="card consola" aria-labelledby="t-consola" id="consola">
+<h2 id="t-consola">4 · Consola de API</h2>
+<p class="nota">Para probar la API sin Postman. Funciona igual con el servidor y en la versión sin servidor. El esquema completo está en <code>agente-voz/API.md</code>.</p>
+<div class="ejemplos" role="group" aria-label="Ejemplos de peticiones">
+  <button type="button" data-ejemplo="salud">Salud</button>
+  <button type="button" data-ejemplo="catalogo">Catálogo</button>
+  <button type="button" data-ejemplo="crear">Crear llamada</button>
+  <button type="button" data-ejemplo="avanzar">Avanzar (la actual)</button>
+  <button type="button" data-ejemplo="turno">Turno escrito (la actual)</button>
+  <button type="button" data-ejemplo="detalle">Detalle (la actual)</button>
+  <button type="button" data-ejemplo="evaluacion">Evaluación (la actual)</button>
+  <button type="button" data-ejemplo="listar">Listar</button>
+</div>
+<form id="form-consola" novalidate>
+<div class="campos">
+  <div class="campo"><label for="c-metodo">Método</label><select id="c-metodo"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select></div>
+  <div class="campo"><label for="c-ruta">Ruta</label><input type="text" id="c-ruta" value="/api/salud" spellcheck="false" autocapitalize="off"></div>
+</div>
+<div class="campo" style="margin-top:10px"><label for="c-cuerpo">Cuerpo (JSON)</label><textarea id="c-cuerpo" rows="4" spellcheck="false" style="font-family:var(--f-mono);font-size:14px"></textarea></div>
+<p><button type="submit" class="grande" id="c-enviar">Enviar petición</button></p>
+</form>
+<p class="respuesta-estado" id="c-estado" aria-live="polite"></p>
+<pre class="code" id="c-respuesta" tabindex="0" aria-label="Respuesta de la API">—</pre>
+</section>
+
+<section class="card" aria-labelledby="t-historial">
+<div class="cab"><h2 id="t-historial">5 · Llamadas guardadas</h2><button type="button" id="refrescar">Actualizar</button></div>
+<div class="tabla"><table class="apilar"><thead><tr><th>Id</th><th>Cliente</th><th>Perfil</th><th>Modo</th><th>Estado</th><th>Turnos</th><th></th></tr></thead><tbody id="historial"></tbody></table></div>
+<div class="fila"><button type="button" id="pag-ant">Anterior</button><span id="pag-info" class="nota"></span><button type="button" id="pag-sig">Siguiente</button></div>
+</section>
+
+<section aria-labelledby="t-niveles">
+<h2 id="t-niveles">Cómo usarlo según tu nivel</h2>
+<div class="grid3">
+<div class="card c-cyan"><p class="paso">sin código</p><p>Elige cliente, perfil y modo; habla como cliente o deja que hable el simulado. Registra cada caso en tu matriz: pasos, esperado, obtenido y una captura del panel o de la evaluación.</p></div>
+<div class="card c-lav"><p class="paso">medio</p><p>Usa la consola de API (o Postman): crea llamadas, manda turnos, revisa los códigos de error, los filtros y la paginación. Compara lo que dice el agente con lo que guarda la API.</p></div>
+<div class="card c-lime"><p class="paso">avanzado</p><p>Automatiza con Playwright contra la API: invariantes, no texto exacto. Repite la conversación en modo IA y mide una tasa de pase.</p></div>
+</div>
+</section>
+</main>
+
+<footer class="nota">Demo de práctica del Bootcamp QA · Knot Academy. Lía y Servicios Los Alisos son ficticios. Las conversaciones del servidor local viven en memoria; las de la versión sin servidor, en este navegador.</footer>
+</div>
+<script src="../nucleo/oraculo.js"></script>
+<script src="../nucleo/agente.js"></script>
+<script src="../nucleo/evaluacion.js"></script>
+<script src="../nucleo/almacen-memoria.js"></script>
+<script src="../nucleo/api.js"></script>
+<script src="api-navegador.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

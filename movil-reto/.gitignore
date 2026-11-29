@@ -1,0 +1,9 @@
+# Reto móvil · lo que NO se sube.
+node_modules/
+# El APK se baja con: npm.cmd run app  (es de un tercero; la versión 2.x pesa 124 MB y GitHub no acepta archivos de más de 100 MB).
+apps/*
+!apps/.gitkeep
+# Las evidencias de cada corrida se quedan en tu equipo (la raíz ya ignora toda carpeta "evidencias/").
+evidencias/
+# Tus variables (host, puerto, dispositivo). El modelo sin valores sí se sube: .env.ejemplo
+.env

@@ -1,0 +1,18 @@
+# Despliegue del demo de voz en Netlify. En el sitio de Netlify, «Base directory» = agente-voz (ver DESPLIEGUE.md).
+# La página se arma en publicado/ (un solo HTML) y la API es la función netlify/functions/api.mjs.
+# Las variables (ANTHROPIC_API_KEY, CODIGO_CLASE, topes…) van en Site configuration → Environment variables, nunca aquí.
+
+[build]
+  command = "npm run pages -- --publicado"
+  publish = "publicado"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    X-Frame-Options = "DENY"

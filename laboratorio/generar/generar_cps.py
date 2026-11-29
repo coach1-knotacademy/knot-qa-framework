@@ -100,7 +100,7 @@ def cps(base):
 <h1>Los casos <span class="acc">de prueba</span></h1>
 <p class="lead">Todos los CP del curso en una sola página, para saber siempre de qué caso se habla. Déjala abierta en una pestaña durante la clase.</p>
 <div class="rotulo">Son casos de sistemas de práctica. Nunca se usan casos del ALM del banco.</div>
-<nav class="top" aria-label="Casos"><a href="#banco">Banco Demo · CP-101 a CP-107</a><a href="#tienda">Tienda · CP-501 a CP-507</a><a href="#voz">Voz · CP-301 a CP-306</a><a href="#movil">Móvil · CP-401 a CP-404</a></nav>
+<nav class="top" aria-label="Casos"><a href="#banco">Banco Demo · CP-101 a CP-107</a><a href="#tienda">Tienda · CP-501 a CP-507</a><a href="#voz">Voz · CP-301 a CP-306</a><a href="#movil">Móvil · CP-401 a CP-404</a><a href="#reglas">Reglas nuevas · CP-201 a CP-209</a><a href="#agente">Agente de voz · CP-310 a CP-359</a><a href="#reto-movil">Reto móvil · CP-411 a CP-418</a></nav>
 
 <section id="banco">
 <h2>Banco Demo · <span class="acc">recargas</span></h2>
@@ -125,6 +125,24 @@ def cps(base):
 <h2>Móvil · <span class="acc">kit Appium</span></h2>
 <p>La SauceLabs My Demo App (Android, pública, hecha para practicar). <a href="{s("movil.html")}">Abrir el kit</a></p>
 <div class="grid2">{bloque("movil/especificaciones/tienda.feature")}</div>
+</section>
+
+<section id="reglas">
+<h2>Banco Demo · <span class="acc">reglas nuevas</span></h2>
+<p>Para el proyecto de Gherkin: el código de ingreso que se bloquea, el tope diario de transferencias, el beneficiario nuevo y la hora de corte. Se ejecutan en el <a href="{s("ejecutor-gherkin.html")}">ejecutor de Gherkin</a>, sin instalar nada.</p>
+<div class="grid2">{bloque("especificaciones/reglas-nuevas.feature")}</div>
+</section>
+
+<section id="agente">
+<h2>Agente de voz · <span class="acc">proyecto</span></h2>
+<p>Casos de ejemplo del demo del agente de cobranza (datos ficticios). Son un punto de partida: el proyecto es encontrar más. <a href="{s("agente-voz.html")}">Abrir el demo</a> · <a href="{s("niveles.html")}">los niveles</a></p>
+<div class="grid2">{bloque("agente-voz/especificaciones/agente-voz.feature")}</div>
+</section>
+
+<section id="reto-movil">
+<h2>Reto móvil · <span class="acc">Appium</span></h2>
+<p>La app de práctica de WebdriverIO. Estos CP los automatiza quien toma el reto. <a href="{s("reto-movil.html")}">Abrir el reto</a></p>
+<div class="grid2">{bloque("movil-reto/especificaciones/ingreso.feature")}{bloque("movil-reto/especificaciones/formularios.feature")}</div>
 </section>'''
     return pagina('Los casos de prueba', 'los CP del curso', cuerpo, generador='generar_cps.py')
 

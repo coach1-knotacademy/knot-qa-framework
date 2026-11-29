@@ -1,0 +1,1596 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ejecutor de Gherkin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Nunito:wght@400;600;700;800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>:root { --bg:#f7f6f2; --surface:#fff; --ink:#1d2130; --muted:#454a58; --morado:#8b55f6; --morado-osc:#5b34c9; --neon:#8be000;
+  --lav:#e7defe; --lime:#e2f7c9; --peach:#ffdccf; --cyan:#d3f4f7; --yellow:#fffccb; --ok:#2f7d32; --bad:#c62828;
+  --f-display:"Archivo Black","Arial Black",Impact,sans-serif; --f-body:"Nunito","Segoe UI",system-ui,sans-serif; --f-mono:"JetBrains Mono",Consolas,"Cascadia Mono",Menlo,monospace; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin:0; background-color:var(--bg); background-image:radial-gradient(#d9d6cc 1.2px, transparent 1.2px); background-size:22px 22px; color:var(--ink); font:16px/1.5 var(--f-body); }
+.wrap { max-width:1100px; margin:0 auto; padding:0 16px 48px; }
+.knot-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 0 0; font:800 14px var(--f-body); flex-wrap:wrap; }
+.knot-bar span { display:flex; align-items:center; gap:8px; } .knot-bar img { height:26px; } .knot-bar small { font-weight:600; color:var(--muted); }
+h1, h2, h3 { font-family:var(--f-display); font-weight:400; letter-spacing:-.01em; line-height:1.15; text-wrap:balance; }
+h1 { font-size:clamp(28px,5vw,44px); margin:22px 0 6px; } h1 .acc, h2 .acc { color:var(--morado-osc); }
+h2 { font-size:clamp(22px,3.4vw,30px); margin:0 0 6px; } h3 { font-size:19px; margin:14px 0 6px; }
+.lead { font-size:18px; max-width:760px; }
+nav.top { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 0; display:flex; gap:8px; flex-wrap:wrap; border-bottom:2px solid var(--ink); margin-bottom:18px; }
+nav.top a { color:var(--ink); text-decoration:none; border:2px solid var(--ink); border-radius:999px; padding:4px 12px; font-weight:800; font-size:14px; background:var(--surface); }
+nav.top a:hover { background:var(--lav); }
+@media (max-width:820px) { nav.top { position:static; } }
+section { margin:30px 0; scroll-margin-top:110px; }
+.card { background:var(--surface); border:2px solid var(--ink); border-radius:14px; box-shadow:5px 5px 0 var(--ink); padding:18px 20px; margin:14px 0; min-width:0; overflow-wrap:anywhere; }
+@media (max-width:480px) { .card { padding:14px 14px; } }
+.c-lav { background:var(--lav); } .c-lime { background:var(--lime); } .c-peach { background:var(--peach); } .c-cyan { background:var(--cyan); } .c-yel { background:var(--yellow); }
+.meta { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 10px; }
+.chip code { background:none; padding:0; }
+.chip { border:2px solid var(--ink); border-radius:999px; padding:3px 10px; font-weight:800; font-size:13px; background:var(--surface); }
+.grid2, .grid3 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; } .grid3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.grid2 > *, .grid3 > * { min-width:0; } .grid3 > .card { margin:0; }
+@media (max-width:820px) { .grid2, .grid3 { grid-template-columns:minmax(0,1fr); } }
+code { font-family:var(--f-mono); font-size:.88em; background:#efece3; border-radius:5px; padding:1px 5px; overflow-wrap:anywhere; }
+pre.code { max-width:100%; overflow-wrap:normal; font:13px/1.55 var(--f-mono); background:#1f2331; color:#e8ebf2; border:2px solid var(--ink); border-radius:12px; padding:14px; overflow:auto; margin:10px 0; }
+pre.comparar { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12.5px; }
+pre.comparar .ln { padding:0 4px; border-radius:4px; } pre.comparar .ln::before { content:none; }
+pre.comparar .m-rojo { background:#5a1f2a; } pre.comparar .m-ambar { background:#4d3d12; } pre.comparar .m-verde { background:#173f2a; }
+.insignia { display:inline-grid; place-items:center; min-width:1.5em; height:1.5em; padding:0 4px; border-radius:999px; font:800 12px/1 var(--f-body); text-indent:0; vertical-align:middle; }
+.i-rojo { background:#ff8a8a; color:#2a0b10; } .i-ambar { background:#ffd36b; color:#2b2000; } .i-verde { background:#8be3a8; color:#06240f; }
+ol.leyenda { list-style:none; padding:0; margin:8px 0; } ol.leyenda li { margin:6px 0; } ol.leyenda .insignia { margin-right:6px; }
+pre.num { counter-reset:l; } pre.num .ln { display:block; } pre.num .ln::before { counter-increment:l; content:counter(l); display:inline-block; width:2.4em; color:#8c93a8; }
+table { width:100%; border-collapse:collapse; } td, th { border-top:2px solid var(--ink); padding:10px 8px; vertical-align:top; text-align:left; }
+th { font-weight:800; font-size:14px; color:var(--muted); }
+td.n { font-family:var(--f-display); width:2em; } td.opc { width:1%; white-space:nowrap; } td.cod { width:44%; } td.cod code { white-space:pre-wrap; }
+@media (max-width:820px) { td.opc { white-space:normal; } table.clasif, table.clasif tbody, table.clasif tr, table.clasif td, table.trad, table.trad tbody, table.trad tr, table.trad td, table.apilar, table.apilar tbody, table.apilar tr, table.apilar td { display:block; }
+  table.trad thead, table.apilar thead { display:none; } td.n { width:auto; border-top:2px solid var(--ink); padding-bottom:0; } table.clasif td:not(.n) { border-top:0; }
+  table.trad td, table.apilar td { border-top:0; padding:4px 8px; } table.trad tr, table.apilar tr { border-top:2px solid var(--ink); padding:6px 0; } td.cod { width:auto; } }
+button { font:800 14px var(--f-body); border:2px solid var(--ink); border-radius:10px; background:var(--surface); color:var(--ink); padding:6px 10px; margin:2px; cursor:pointer; }
+button:hover { background:var(--lav); } button.sel { background:var(--morado-osc); color:#fff; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline:3px solid var(--morado-osc); outline-offset:2px; }
+button.grande { background:var(--neon); box-shadow:3px 3px 0 var(--ink); padding:9px 16px; font-size:15px; }
+tr.bien td { background:#eefbe3; } tr.mal td { background:#ffe9e3; } .exp { margin-top:6px; font-size:14px; }
+.puntaje { font-weight:800; margin-left:10px; }
+ol.pasos li, ul.lista li, ol.lista li, ol.boleto li { margin:6px 0; } .fix { color:var(--morado-osc); font-weight:700; }
+.nota { color:var(--muted); font-size:14px; }
+a.boton { display:inline-block; text-decoration:none; color:var(--ink); background:var(--neon); border:2px solid var(--ink); border-radius:10px; box-shadow:3px 3px 0 var(--ink); padding:9px 16px; font-weight:800; margin:4px 6px 4px 0; }
+a.boton.blanco { background:var(--surface); }
+.frase { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:17px; }
+.frase input, .frase select, select.cp-sel { font:16px var(--f-body); border:2px solid var(--ink); border-radius:8px; padding:6px 8px; min-width:0; max-width:100%; background:var(--surface); color:var(--ink); }
+.frase input { flex:1 1 200px; }
+textarea { width:100%; min-height:110px; font:15px/1.5 var(--f-body); border:2px solid var(--ink); border-radius:10px; padding:10px; }
+.cp-prac table.trad td:nth-child(3) { width:48%; } @media (max-width:820px) { .cp-prac table.trad td:nth-child(3) { width:auto; } }
+table.trad input { width:100%; font:14px var(--f-mono); border:2px solid var(--ink); border-radius:8px; padding:6px 8px; }
+.ok { color:var(--ok); font-weight:800; margin-left:6px; }
+.ficha-card h2 { color:var(--morado-osc); }
+.ficha { display:grid; grid-template-columns:minmax(0,15em) minmax(0,1fr); border-top:2px solid var(--ink); }
+.ficha .fk, .ficha .fv { padding:9px 8px; border-bottom:1px solid #c9c5ba; } .ficha .fk { font-weight:800; color:var(--morado-osc); }
+@media (max-width:820px) { .ficha { grid-template-columns:minmax(0,1fr); } .ficha .fk { border-bottom:0; padding-bottom:0; } }
+.desde { font-weight:700; } .paso { font:400 15px var(--f-display); color:var(--morado-osc); margin:0 0 4px; }
+.opciones { margin:2px 0 8px; }
+details { margin:8px 0; } summary { cursor:pointer; font-weight:800; }
+.check { display:flex; gap:10px; align-items:flex-start; cursor:pointer; } .check input { width:20px; height:20px; margin-top:3px; flex:none; accent-color:var(--morado-osc); }
+ul.checks { list-style:none; padding-left:0; } ul.checks li { margin:8px 0; }
+.ves { margin:2px 0 10px; font-size:15px; background:var(--surface); border:2px dashed #9a968b; border-radius:10px; padding:6px 10px; }
+ol.escalera { list-style:none; padding:0; margin:12px 0; }
+.peldano { display:flex; gap:12px; align-items:flex-start; border:2px solid var(--ink); border-radius:12px; background:var(--surface); padding:10px 12px; margin:8px 0; box-shadow:3px 3px 0 var(--ink); }
+.peldano .num { font:400 22px var(--f-display); width:1.6em; flex:none; color:var(--morado-osc); }
+.peldano > div { min-width:0; }
+.p1 { margin-right:16%; } .p2 { margin-left:4%; margin-right:12%; } .p3 { margin-left:8%; margin-right:8%; } .p4 { margin-left:12%; margin-right:4%; } .p5 { margin-left:16%; background:var(--peach); }
+@media (max-width:600px) { .p1, .p2, .p3, .p4, .p5 { margin-left:0; margin-right:0; } }
+.tipo { display:inline-block; border:2px solid var(--ink); border-radius:999px; padding:1px 9px; font-weight:800; font-size:12.5px; white-space:nowrap; }
+.t-ambiente { background:var(--cyan); } .t-pre { background:var(--lav); } .t-paso { background:var(--lime); } .t-dato { background:var(--yellow); } .t-esperado { background:var(--peach); }
+.contador { font:400 18px var(--f-display); color:var(--morado-osc); }
+.cp h3 { font-size:18px; }
+.cps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; } .cps > .card { margin:0; }
+@media (max-width:980px) { .cps { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } } @media (max-width:640px) { .cps { grid-template-columns:minmax(0,1fr); } }
+/* S7: el revisor y el mapeo */
+[hidden] { display:none !important; }
+@media (max-width:820px) { td.opc { width:auto; } }
+pre.code, code, textarea.gherkin { font-variant-ligatures:none; }
+.grid2 pre.code { white-space:pre-wrap; overflow-wrap:anywhere; }
+.idea { font:400 clamp(18px,2.6vw,22px)/1.35 var(--f-display); margin:6px 0 12px; max-width:860px; }
+.objetivo { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+.objetivo b.k { font:400 14px var(--f-display); color:var(--morado-osc); text-transform:uppercase; letter-spacing:.04em; }
+.linea-cp { margin:4px 0; }
+.frase-grande { font:400 clamp(17px,2.4vw,21px)/1.4 var(--f-display); margin:8px 0; }
+.letras { font:400 22px var(--f-display); color:var(--morado-osc); letter-spacing:.2em; margin:6px 0; }
+@media (min-width:821px) { .grid2.revisor { grid-template-columns:minmax(0,2fr) minmax(0,3fr); } }
+textarea.gherkin { min-height:320px; font:13px/1.55 var(--f-mono); background:#fbfaf6; color:var(--ink); white-space:pre; overflow:auto; tab-size:2; }
+.barra { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0; }
+.criterio { border:2px dashed var(--ink); border-radius:10px; padding:8px 12px; background:var(--surface); }
+.resumen { font:400 18px var(--f-display); padding:8px 12px; border:2px solid var(--ink); border-radius:10px; margin:10px 0; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.resumen.r-ok { background:#eefbe3; } .resumen.r-aviso { background:#fff3c4; } .resumen.r-error { background:#ffe9e3; }
+.escenario { border:2px solid var(--ink); border-radius:12px; background:var(--surface); padding:10px 12px; margin:10px 0; }
+.escenario h4 { margin:0 0 6px; font-size:16px; }
+ul.hallazgos { list-style:none; padding:0; margin:0; } ul.hallazgos li { display:flex; gap:8px; align-items:flex-start; padding:6px 8px; border-radius:8px; margin:4px 0; }
+.nivel { flex:none; font:800 12px/1 var(--f-body); border:2px solid currentColor; border-radius:999px; padding:3px 8px; margin-top:2px; text-transform:uppercase; }
+.h-ok { background:#eefbe3; color:#1e5a22; } .h-aviso { background:#fff3c4; color:#5e4500; } .h-error { background:#ffe9e3; color:#9c1616; }
+ul.hallazgos li span.t { color:var(--ink); }
+.cp-panel { border-top:2px solid var(--ink); padding-top:10px; margin-top:10px; }
+table.mapeo input, table.mapeo select { width:100%; font:14px var(--f-body); border:2px solid var(--ink); border-radius:8px; padding:6px 8px; background:var(--surface); color:var(--ink); min-width:0; }
+table.mapeo td:nth-child(2) { width:38%; } table.mapeo td:nth-child(3) { width:20%; }
+@media (max-width:820px) { table.mapeo, table.mapeo tbody, table.mapeo tr, table.mapeo td { display:block; } table.mapeo thead { display:none; }
+  table.mapeo tr { border-top:2px solid var(--ink); padding:6px 0; } table.mapeo td { border-top:0; padding:4px 8px; width:auto !important; } }
+.frase input { flex:1 1 160px; }
+a.boton.enorme { font-size:19px; padding:14px 22px; }
+
+/* El ejecutor de Gherkin */
+.tabs { display:flex; gap:8px; flex-wrap:wrap; margin:18px 0 4px; border-bottom:2px solid var(--ink); padding-bottom:10px; }
+.tabs button[role=tab] { border-radius:999px; padding:7px 16px; font-size:15px; }
+.tabs button[aria-selected=true] { background:var(--morado-osc); color:#fff; }
+ol.tres { counter-reset:t; list-style:none; padding:0; margin:8px 0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+ol.tres li { counter-increment:t; background:var(--surface); border:2px solid var(--ink); border-radius:12px; padding:10px 12px; box-shadow:3px 3px 0 var(--ink); min-width:0; }
+ol.tres li::before { content:counter(t); font:400 24px var(--f-display); color:var(--morado-osc); display:block; }
+@media (max-width:820px) { ol.tres { grid-template-columns:minmax(0,1fr); } }
+select.ejemplos { font:15px var(--f-body); border:2px solid var(--ink); border-radius:8px; padding:6px 8px; background:var(--surface); color:var(--ink); max-width:100%; min-width:0; }
+textarea.gherkin { min-height:420px; }
+.total { font:400 clamp(19px,2.6vw,24px)/1.2 var(--f-display); }
+.resumen.r-corre { background:var(--cyan); }
+.esc { border:2px solid var(--ink); border-radius:12px; background:var(--surface); padding:10px 12px; margin:10px 0; }
+.esc.e-verde { border-left:10px solid var(--ok); } .esc.e-rojo { border-left:10px solid var(--bad); } .esc.e-pendiente { border-left:10px solid #9a968b; }
+.esc h4 { margin:0 0 6px; font-size:16px; overflow-wrap:anywhere; } .esc .chips { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 6px; }
+ul.pasos-ej { list-style:none; padding:0; margin:0; }
+ul.pasos-ej li { display:flex; gap:8px; align-items:flex-start; padding:5px 8px; border-radius:8px; margin:3px 0; font:13px/1.45 var(--f-mono); overflow-wrap:anywhere; }
+ul.pasos-ej li .ic { flex:none; font:800 12px/1 var(--f-body); border:2px solid currentColor; border-radius:999px; padding:3px 7px; margin-top:1px; min-width:2.2em; text-align:center; }
+ul.pasos-ej li > div { min-width:0; }
+.p-verde { background:#eefbe3; color:#1e5a22; } .p-rojo, .p-no-definido { background:#ffe9e3; color:#9c1616; } .p-omitido { background:#f1efe8; color:#6b6f7b; }
+.p-verde .tx, .p-rojo .tx, .p-no-definido .tx { color:var(--ink); }
+.vs { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:2px 10px; margin:6px 0 2px; font:12.5px/1.45 var(--f-mono); color:var(--ink); }
+.vs b { font-family:var(--f-body); font-weight:800; }
+.sug { margin:4px 0 0; font:13px/1.45 var(--f-body); color:var(--ink); }
+.cat-grupo h3 { margin-top:18px; }
+.paso-cat { border:2px solid var(--ink); border-radius:12px; background:var(--surface); padding:10px 12px; margin:8px 0; }
+.paso-cat code.patron { font-size:13.5px; font-weight:600; background:var(--yellow); }
+.paso-cat .ej { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0 0; }
+.paso-cat .ej code { white-space:pre-wrap; }
+.tipo-dado { background:var(--lav); } .tipo-cuando { background:var(--lime); } .tipo-entonces { background:var(--peach); }
+table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="knot-bar"><span><img src="data:image/png;base64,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" alt="">knot academy × accenture</span><small>Bootcamp QA &amp; Automatización · Proyecto · Gherkin que se ejecuta</small></div>
+<h1>Ejecutor de Gherkin · <span class="acc">tu escenario contra el Banco Demo</span></h1>
+<p class="idea">Tú escribes el Gherkin. El código está del lado del curso, en un catálogo de pasos que puedes ver.</p>
+<div class="card c-cyan">
+<p style="margin-top:0"><b>Cómo se usa, sin instalar nada:</b></p>
+<ol class="tres">
+<li><b>Pega tu .feature</b> en el editor, o elige un ejemplo (las salas de la S8, los CP de la S7, las reglas nuevas).</li>
+<li><b>Revisar</b>: el revisor de siempre dice si está bien escrito (ID, Dado, Cuando, Entonces, Ejemplos).</li>
+<li><b>Ejecutar</b>: cada escenario y cada fila corre contra el Banco Demo y sale en verde o en rojo, paso a paso. <b>Copiar el reporte</b> lo deja listo para Trello o Jira.</li>
+</ol>
+<p class="nota">Cada escenario corre con un banco nuevo, en la memoria de esta página: no toca el Banco Demo en línea ni lo que hiciste allí, y un escenario no ve los datos de otro. Si un paso no está en el catálogo, sale «Paso no definido» con el paso más parecido.</p>
+<a class="boton blanco" href="https://coach1-knotacademy.github.io/knot-qa-framework/banco/index.html">Banco Demo en línea</a><a class="boton blanco" href="https://coach1-knotacademy.github.io/knot-qa-framework/actividades-s8.html">Actividades S8</a><a class="boton blanco" href="https://coach1-knotacademy.github.io/knot-qa-framework/proyecto.html">Kit de proyecto</a>
+</div>
+
+<div class="tabs" role="tablist" aria-label="Ejecutor">
+<button type="button" role="tab" id="tab-ejecutar" aria-controls="panel-ejecutar" aria-selected="true">Ejecutar</button>
+<button type="button" role="tab" id="tab-catalogo" aria-controls="panel-catalogo" aria-selected="false" tabindex="-1">Catálogo de pasos</button>
+</div>
+
+<section id="panel-ejecutar" role="tabpanel" aria-labelledby="tab-ejecutar">
+<div class="grid2 revisor">
+<div class="card">
+<p class="paso">tu .feature</p>
+<p><label for="ejemplo"><b>Un ejemplo:</b></label> <select id="ejemplo" class="ejemplos"><optgroup label="S8 · Las salas (Esquemas con Ejemplos)"><option value="s8-CP-103">Sala 1 · CP-103 · Celular mal escrito</option><option value="s8-CP-104">Sala 2 · CP-104 · Monto fuera de rango</option><option value="s8-CP-101">Sala 3 · CP-101 · Recarga válida sin código</option><option value="s8-CP-105">Sala 4 · CP-105 · Límite diario</option><option value="s8-CP-107">Sala 5 · CP-107 · Una recarga por operador</option><option value="s8-todas">Las 5 salas juntas</option></optgroup><optgroup label="S7 · Los CP en Gherkin"><option value="s7">CP-101 a CP-106 (el CP-106 sale rojo: BUG-04)</option></optgroup><optgroup label="Reglas nuevas del Banco Demo"><option value="reglas">Bloqueo del código, tope diario, beneficiario y hora de corte</option></optgroup><optgroup label="Para practicar"><option value="inventado">Un paso que no está en el catálogo</option><option value="mio">Mi escenario (en blanco)</option></optgroup></select></p>
+<label for="gherkin" class="nota">Escribe o pega aquí. Se guarda solo en este navegador.</label>
+<textarea id="gherkin" class="gherkin" spellcheck="false"></textarea>
+<div class="barra">
+<button type="button" id="revisar">Revisar</button>
+<button type="button" class="grande" id="ejecutar">Ejecutar</button>
+<button type="button" id="volver">Volver al ejemplo</button>
+<button type="button" id="deshacer" hidden>Deshacer</button>
+</div>
+<p class="nota" id="estado" aria-live="polite"></p>
+</div>
+<div class="card">
+<p class="paso">el reporte</p>
+<div class="barra">
+<button type="button" id="copiar-md">Copiar el reporte</button><span class="ok" id="md-ok" aria-live="polite"></span>
+<button type="button" id="descargar-json">Descargar JSON</button>
+</div>
+<div class="resumen" id="total" hidden aria-live="polite"><span class="total"></span></div>
+<div id="salida"><p class="nota">Pulsa «Ejecutar» y aquí sale cada escenario, paso a paso: en verde lo que el banco hizo como dice el escenario; en rojo, el esperado contra lo obtenido.</p></div>
+</div>
+</div>
+</section>
+
+<section id="panel-catalogo" role="tabpanel" aria-labelledby="tab-catalogo" hidden>
+<div class="card c-yel">
+<h2>Catálogo de pasos · <span class="acc" id="cuantos"></span></h2>
+<p>Estos son los pasos que el ejecutor sabe correr. Un paso de tu escenario tiene que decir lo mismo que uno de estos, con tus datos en los <code>{parámetros}</code>. «Y» y «Pero» valen lo que el paso de arriba. <b>Insertar</b> pone el ejemplo en el editor, donde está el cursor.</p>
+<table class="params"><thead><tr><th>Parámetro</th><th>Qué va</th><th>Por ejemplo</th></tr></thead><tbody id="parametros"></tbody></table>
+<p class="nota">El reloj es el reloj de pruebas de cada escenario: arranca a las 10:00 a. m. y solo se mueve con «son las…» y «pasan … minutos». Nadie espera de verdad.</p>
+</div>
+<div id="catalogo-lista"></div>
+</section>
+
+<p class="nota">Página de práctica del Bootcamp QA · Knot Academy, generada con <code>laboratorio/generar/generar_ejecutor.py</code> desde <code>laboratorio/catalogo-pasos.js</code>, <code>laboratorio/revisor-escenarios.js</code> y el Banco Demo (<code>banco-demo/reglas.js</code>, <code>banco-demo/public/api-estatica.js</code>). No carga nada de internet salvo las fuentes. Los datos son de práctica: nunca escribas aquí datos, pantallas ni casos del banco. Lo que escribas queda solo en este navegador.</p>
+</div>
+<script type="application/json" id="datos-ejecutor">{"ejemplos": {"s8-CP-103": "# language: es\nCaracterística: Celular mal escrito\n\n  @CP-103\n  Esquema del escenario: Un celular mal escrito se rechaza: <celular> (<caso>)\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga $10.000 al celular <celular>\n    Entonces ve el mensaje «El celular debe tener 10 dígitos y empezar por 3»\n    Y su saldo de Ahorros sigue en $1.500.000\n\n    Ejemplos:\n      | celular     | caso          |\n      | 300123      | 6 dígitos     |\n      | 30012345678 | 11 dígitos    |\n      | 2001234567  | empieza por 2 |\n", "s8-CP-104": "# language: es\nCaracterística: Monto fuera de rango\n\n  @CP-104\n  Esquema del escenario: Un monto fuera de rango se rechaza: <monto>\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga <monto> a un celular Claro 3001234567\n    Entonces ve el mensaje «<mensaje>»\n    Y su saldo de Ahorros sigue en $1.500.000\n\n    Ejemplos:\n      | monto    | mensaje                       |\n      | $999     | La recarga mínima es $1.000   |\n      | $100.001 | La recarga máxima es $100.000 |\n      | $150.000 | La recarga máxima es $100.000 |\n", "s8-CP-101": "# language: es\nCaracterística: Recarga válida sin código\n\n  @CP-101\n  Esquema del escenario: Una recarga sin código da comprobante y descuenta: <monto>\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga <monto> a un celular Claro 3001234567\n    Entonces ve el comprobante «Recarga exitosa» con «Valor: <monto>»\n    Y su saldo de Ahorros queda en <saldo_final>\n\n    Ejemplos:\n      | monto   | saldo_final |\n      | $1.000  | $1.499.000  |\n      | $10.000 | $1.490.000  |\n      | $50.000 | $1.450.000  |\n", "s8-CP-105": "# language: es\nCaracterística: Límite diario\n\n  @CP-105\n  Esquema del escenario: Pasado el límite diario no se puede recargar: <ya_recargo> + <monto>\n    Dado que Ana tiene la sesión abierta y hoy ya recargó <ya_recargo>\n    Cuando recarga <monto> a un celular Claro 3001234567\n    Entonces ve el mensaje «Superaste el límite diario de recargas ($200.000)»\n\n    Ejemplos:\n      | ya_recargo | monto   |\n      | $190.000   | $20.000 |\n      | $200.000   | $1.000  |\n      | $160.000   | $50.000 |\n", "s8-CP-107": "# language: es\nCaracterística: Una recarga por operador\n\n  @CP-107\n  Esquema del escenario: Cada operador recibe la recarga: <operador>\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga $10.000 a un celular <operador> 3001234567\n    Entonces ve el comprobante «Recarga exitosa» con «<operador> · 3001234567»\n    Y su saldo de Ahorros queda en $1.490.000\n\n    Ejemplos:\n      | operador |\n      | Claro    |\n      | Movistar |\n      | Tigo     |\n      | WOM      |\n", "s8-todas": "# language: es\n#\n# S8 · Una prueba, muchos datos: el Esquema del escenario y sus Ejemplos.\n#\n# Los pasos se escriben UNA vez, con <marcadores>; cada fila de «Ejemplos» es UNA prueba.\n# La regla para que una fila entre en la tabla: mismos pasos, otro dato, el mismo tipo de «Entonces».\n# Si una fila cambia el camino o el resultado (por ejemplo, pide código), es otro Esquema.\n#\n# El <marcador> en el título es el título único: cada fila sale con su nombre en el reporte que lee negocio.\n# Las tablas tienen los mismos datos que src/datos/fabricaDeRecargas.ts.\n# SOLUCIÓN de las 5 salas. El CP-104 está ejecutado en tests/recargas/CP-104-limites.spec.ts;\n# las otras cuatro, en laboratorio/generar/s08_solucion/tests/recargas/ (se copian a tests/recargas/ para correrlas).\n# Todas con el mismo patrón: un test() por fila, el dato en el título y la etiqueta @CP-xxx.\n# Revisar los escenarios:  npm.cmd run revisar-escenarios\n\nCaracterística: Recargar un celular con muchos datos\n  Como cliente del banco\n  quiero que cada monto, celular y operador se pruebe con la misma regla\n  para que negocio vea en el reporte qué datos se probaron\n\n  # ── Sala 1 · CP-103 · Celular mal escrito ──\n  @CP-103\n  Esquema del escenario: Un celular mal escrito se rechaza: <celular> (<caso>)\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga $10.000 al celular <celular>\n    Entonces ve el mensaje «El celular debe tener 10 dígitos y empezar por 3»\n    Y su saldo de Ahorros sigue en $1.500.000\n\n    Ejemplos:\n      | celular     | caso          |\n      | 300123      | 6 dígitos     |\n      | 30012345678 | 11 dígitos    |\n      | 2001234567  | empieza por 2 |\n\n  # ── Sala 2 · CP-104 · Monto fuera de rango ──\n  @CP-104\n  Esquema del escenario: Un monto fuera de rango se rechaza: <monto>\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga <monto> a un celular Claro 3001234567\n    Entonces ve el mensaje «<mensaje>»\n    Y su saldo de Ahorros sigue en $1.500.000\n\n    Ejemplos:\n      | monto    | mensaje                       |\n      | $999     | La recarga mínima es $1.000   |\n      | $100.001 | La recarga máxima es $100.000 |\n      | $150.000 | La recarga máxima es $100.000 |\n\n  # ── Sala 3 · CP-101 · Recarga válida sin código ──\n  @CP-101\n  Esquema del escenario: Una recarga sin código da comprobante y descuenta: <monto>\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga <monto> a un celular Claro 3001234567\n    Entonces ve el comprobante «Recarga exitosa» con «Valor: <monto>»\n    Y su saldo de Ahorros queda en <saldo_final>\n\n    Ejemplos:\n      | monto   | saldo_final |\n      | $1.000  | $1.499.000  |\n      | $10.000 | $1.490.000  |\n      | $50.000 | $1.450.000  |\n\n  # ── Sala 4 · CP-105 · Límite diario ──\n  @CP-105\n  Esquema del escenario: Pasado el límite diario no se puede recargar: <ya_recargo> + <monto>\n    Dado que Ana tiene la sesión abierta y hoy ya recargó <ya_recargo>\n    Cuando recarga <monto> a un celular Claro 3001234567\n    Entonces ve el mensaje «Superaste el límite diario de recargas ($200.000)»\n\n    Ejemplos:\n      | ya_recargo | monto   |\n      | $190.000   | $20.000 |\n      | $200.000   | $1.000  |\n      | $160.000   | $50.000 |\n\n  # ── Sala 5 · CP-107 · Una recarga por operador ──\n  @CP-107\n  Esquema del escenario: Cada operador recibe la recarga: <operador>\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga $10.000 a un celular <operador> 3001234567\n    Entonces ve el comprobante «Recarga exitosa» con «<operador> · 3001234567»\n    Y su saldo de Ahorros queda en $1.490.000\n\n    Ejemplos:\n      | operador |\n      | Claro    |\n      | Movistar |\n      | Tigo     |\n      | WOM      |\n\n  # El CP-106 (el operador no responde, BUG-04) no va aquí: es un solo dato. Entra en el triage de la S9.\n", "s7": "# language: es\n#\n# S7 · Los casos de prueba del Banco Demo (CP-101 a CP-106), escritos en Gherkin.\n#\n# Gherkin es el CP de siempre con otra sintaxis: Dado (la precondición), Cuando (lo que hace el cliente)\n# y Entonces (el resultado esperado). Se escribe en el idioma del negocio, nunca con clics ni localizadores:\n# así lo firma el líder antes de automatizar y sigue sirviendo aunque cambie la pantalla.\n#\n# El ID del caso del ALM va en la etiqueta (@CP-101): es la trazabilidad que pide auditoría.\n# El CP-101 está ejecutado en tests/recargas/CP-101-gherkin.spec.ts (cada paso es un test.step).\n# Revisar los escenarios:  npm.cmd run revisar-escenarios\n\nCaracterística: Recargar un celular desde la billetera\n  Como cliente del banco\n  quiero recargar un celular desde mi cuenta de Ahorros\n  para no tener que ir a un punto físico\n\n  @CP-101\n  Escenario: Una recarga normal da comprobante y descuenta de Ahorros\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga $10.000 a un celular Claro 3001234567\n    Entonces ve el comprobante «Recarga exitosa»\n    Y su saldo de Ahorros queda en $1.490.000\n\n  # ── Solución de la práctica de la S7 (un escenario por sala) ──\n\n  @CP-102\n  Escenario: Una recarga de más de $50.000 pide código de seguridad\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga $60.000 a un celular Claro 3001234567\n    Entonces el banco le pide el «Código de seguridad»\n    Cuando confirma con el código que le llegó por SMS\n    Entonces ve el comprobante con «Valor: $60.000»\n    Y su saldo de Ahorros queda en $1.440.000\n\n  @CP-103\n  Escenario: Un celular de 6 dígitos se rechaza\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga $10.000 al celular 300123\n    Entonces ve el mensaje «El celular debe tener 10 dígitos y empezar por 3»\n    Y su saldo de Ahorros sigue en $1.500.000\n\n  @CP-104\n  Escenario: Una recarga por encima del máximo se rechaza\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga $150.000 a un celular Claro 3001234567\n    Entonces ve el mensaje «La recarga máxima es $100.000»\n    Y el banco no le pide el «Código de seguridad»\n    Y su saldo de Ahorros sigue en $1.500.000\n\n  @CP-105\n  Escenario: Pasado el límite diario no se puede recargar\n    Dado que Ana tiene la sesión abierta\n    Y hoy ya recargó $200.000\n    Cuando recarga $1.000 a un celular Claro 3001234567\n    Entonces ve el mensaje «Superaste el límite diario de recargas ($200.000)»\n\n  @CP-106\n  Escenario: Si el operador no responde, el cliente no pierde la plata\n    # Hoy sale ROJO en el Banco Demo (BUG-04): el saldo se descuenta igual. Es un rojo del SISTEMA:\n    # el esperado sale de la regla del negocio, no de lo que hace la pantalla.\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recarga $20.000 al celular de prueba 3000000504, cuyo operador no responde\n    Entonces ve el mensaje «El operador no responde. Intenta más tarde.»\n    Y su saldo de Ahorros sigue en $1.500.000\n", "reglas": "# language: es\n#\n# Proyecto · Las reglas nuevas del Banco Demo (solo agregadas: las de antes no cambian).\n#\n#   - El código de ingreso se bloquea al tercer intento fallido.\n#   - Tope diario de transferencias: $1.500.000 en total (llegar justo al tope pasa: es «más de»).\n#   - Beneficiario nuevo: se le puede transferir 30 minutos después de inscribirlo.\n#   - Hora de corte: desde las 8:00 p. m. la transferencia se aplica el siguiente día hábil.\n#\n# El reloj es el RELOJ DE PRUEBAS de la sesión (arranca a las 10:00 a. m.): «son las 8:15 p. m.» y «pasan 30 minutos»\n# lo mueven sin esperar de verdad. La hora del computador no cuenta, así el escenario da lo mismo de día o de noche.\n#\n# Se ejecutan sin escribir código, con el catálogo de pasos (laboratorio/catalogo-pasos.js):\n#   en el navegador:  ejecutor-gherkin.html (pegar, «Ejecutar»)\n#   en el repo:       npm.cmd run gherkin\n# Revisar los escenarios:  npm.cmd run revisar-escenarios -- especificaciones/reglas-nuevas.feature\n\nCaracterística: Las reglas nuevas del Banco Demo\n  Como líder de calidad del banco\n  quiero probar los bloqueos y los topes nuevos con el lenguaje del negocio\n  para que negocio firme el esperado antes de que salgan a producción\n\n  @CP-201\n  Escenario: Al tercer código equivocado el banco bloquea el código\n    Dado que Ana pidió entrar y le llegó el código por SMS\n    Cuando escribe 3 veces un código equivocado\n    Entonces ve el mensaje «Superaste los 3 intentos con el código. Por seguridad lo bloqueamos: inicia sesión de nuevo para recibir uno nuevo»\n\n  @CP-202\n  Escenario: Con el código bloqueado, ni el código correcto deja entrar\n    Dado que Ana pidió entrar y le llegó el código por SMS\n    Cuando escribe 3 veces un código equivocado\n    Y escribe el código que le llegó por SMS\n    Entonces ve el mensaje «Superaste los 3 intentos con el código. Por seguridad lo bloqueamos: inicia sesión de nuevo para recibir uno nuevo»\n\n  @CP-203\n  Escenario: Con dos códigos equivocados todavía puede entrar\n    Dado que Ana pidió entrar y le llegó el código por SMS\n    Cuando escribe 2 veces un código equivocado\n    Y escribe el código que le llegó por SMS\n    Entonces entra al banco y ve su nombre «Ana Pérez»\n\n  @CP-204\n  Esquema del escenario: El tope diario de transferencias: <ya_transfirio> + <monto>\n    Dado que Ana tiene la sesión abierta\n    Y hoy ya transfirió <ya_transfirio>\n    Cuando transfiere <monto> desde Corriente a la cuenta 2000000001\n    Entonces ve el mensaje «Superaste el tope diario de transferencias ($1.500.000)»\n    Y su saldo de Corriente sigue en $250.000\n\n    Ejemplos:\n      | ya_transfirio | monto    |\n      | $1.300.000    | $200.001 |\n      | $1.400.000    | $150.000 |\n      | $1.490.000    | $20.000  |\n\n  @CP-205\n  Escenario: Llegar justo al tope diario sí se puede\n    Dado que Ana tiene la sesión abierta\n    Y hoy ya transfirió $1.300.000\n    Cuando transfiere $200.000 desde Corriente a la cuenta 2000000001\n    Entonces ve el comprobante «Transferencia exitosa» con «Monto: $200.000»\n\n  @CP-206\n  Esquema del escenario: A un beneficiario nuevo no se le transfiere antes de 30 minutos: <minutos> minutos\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Y inscribió la cuenta 2000000002 como beneficiario hace <minutos> minutos\n    Cuando transfiere $100.000 a la cuenta 2000000002\n    Entonces ve el mensaje «Beneficiario nuevo: podrás transferirle 30 minutos después de inscribirlo»\n    Y su saldo de Ahorros sigue en $1.500.000\n\n    Ejemplos:\n      | minutos |\n      | 0       |\n      | 29      |\n\n  @CP-207\n  Escenario: Pasados 30 minutos, el beneficiario nuevo ya recibe\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Y inscribió la cuenta 2000000002 como beneficiario\n    Cuando pasan 30 minutos\n    Y transfiere $100.000 a la cuenta 2000000002\n    Entonces su saldo de Ahorros queda en $1.399.600\n\n  @CP-208\n  Escenario: Después de la hora de corte, la transferencia queda para el siguiente día hábil\n    Dado que Ana tiene la sesión abierta\n    Y son las 8:00 p. m.\n    Cuando transfiere $100.000 a la cuenta 2000000001\n    Entonces ve el mensaje «Pasó la hora de corte (8:00 p. m.): la transferencia se aplica el siguiente día hábil»\n\n  @CP-209\n  Escenario: Un minuto antes del corte, la transferencia se aplica hoy\n    Dado que Ana tiene la sesión abierta\n    Y son las 7:59 p. m.\n    Cuando transfiere $100.000 a la cuenta 2000000001\n    Entonces ve el comprobante «Transferencia exitosa» con «Total debitado: $100.400»\n", "inventado": "# language: es\nCaracterística: Un paso inventado\n\n  @CP-101\n  Escenario: Una recarga normal, escrita con un paso que no está en el catálogo\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando recargo 10 mil pesos al Claro 3001234567\n    Entonces ve el comprobante «Recarga exitosa»\n    Y su saldo de Ahorros queda en $1.490.000\n", "mio": "# language: es\nCaracterística: Mi caso de prueba\n\n  @CP-___\n  Escenario: ___\n    Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros\n    Cuando ___\n    Entonces ___\n"}, "nombres": {"s8-CP-103": "Sala 1 · CP-103 · Celular mal escrito", "s8-CP-104": "Sala 2 · CP-104 · Monto fuera de rango", "s8-CP-101": "Sala 3 · CP-101 · Recarga válida sin código", "s8-CP-105": "Sala 4 · CP-105 · Límite diario", "s8-CP-107": "Sala 5 · CP-107 · Una recarga por operador", "s8-todas": "Las 5 salas juntas", "s7": "CP-101 a CP-106 (el CP-106 sale rojo: BUG-04)", "reglas": "Bloqueo del código, tope diario, beneficiario y hora de corte", "inventado": "Un paso que no está en el catálogo", "mio": "Mi escenario (en blanco)"}}</script>
+<script>
+/*
+ * S7 y S8 · REVISOR DE ESCENARIOS: revisa un texto en Gherkin con las reglas de la lista de cotejo.
+ * Lo usan las páginas de actividades (en el navegador, sin instalar nada) y `npm run revisar-escenarios`.
+ * Es una ayuda, no un juez: señala lo típico (clics, localizadores, falta de ID, «Entonces» sin dato).
+ * Lo que no puede saber (si el esperado es el correcto) lo decide la persona.
+ *
+ * S8 (council_S8): lee el «Esquema del escenario» con sus «Ejemplos» y dice cuántas pruebas salen
+ * (una por fila); el ID del caso va exacto (@CP-104); un <marcador> fuera de un Esquema tiene su propio mensaje.
+ *
+ * Devuelve, por escenario:
+ *   { titulo, linea, id, esquema, columnas, filas, pruebas, pasos, hallazgos: [{ nivel: 'ok'|'aviso'|'error', texto }] }
+ *
+ * leer(texto) entrega lo que el revisor leyó, sin revisarlo: los escenarios con sus etiquetas, sus pasos
+ * ({ tipo, texto, linea }) y sus tablas «Ejemplos». Lo usa el ejecutor de Gherkin (laboratorio/catalogo-pasos.js),
+ * así el revisor y el ejecutor leen el mismo .feature de la misma manera.
+ */
+(function (raiz) {
+  const PALABRAS = /^\s*(Dado|Dada|Dados|Dadas|Cuando|Entonces|Y|E|Pero)\b/i;
+  const IMPERATIVO = /\b(clic|click|cliquea|pulsa|pulso|pulsar|presiona|oprime|da clic|hace clic|hago clic|selecciona|seleccionar|escribe en|digita|llena|llenar|ingresa en|botón|boton|campo|casilla|desplegable|scroll|navega a|abre la url|url)\b/i;
+  const TECNICO = /(getBy\w+|locator\(|xpath|css|#[a-z][\w-]*|\.[a-z][\w-]*\b(?=\s*(?:>|$))|data-testid|nth-child|\/\/[a-z]+\[|<[a-z]+)/i;
+  const ESPERA_FIJA = /\b(espera|esperar|esperamos)\s+\d+\s*(s|seg|segundos|ms|milisegundos)\b/i;
+  const CLAVE = /\b(clave|contraseña|password)\b\s*[:=«"']?\s*[\w@#$%&*]{4,}/i;
+  const DATO = /(\$\s?[\d.]+|\d|«[^»]+»|"[^"]+"|“[^”]+”)/;
+  // Un marcador de Esquema: <monto>, <ya_recargo>. Las etiquetas de HTML (<div>, <button>…) siguen siendo «código».
+  const MARCADOR = /<([a-záéíóúñ_][a-záéíóúñ_0-9]*)>/gi;
+  const HTML = /^(a|b|i|p|div|span|button|input|form|label|select|option|li|ul|ol|td|tr|th|table|img|h[1-6]|br|section|nav|header|footer)$/i;
+  // El ID del caso: exacto, @CP- y tres dígitos. Es el puente con el reporte (-g "CP-104"), Trello y Jira.
+  const ID_EXACTO = /^@CP-\d{3}$/;
+  const ID_CASI = /cp/i;
+
+  const marcadores = (texto) => Array.from(String(texto).matchAll(MARCADOR)).map((m) => m[1]).filter((m) => !HTML.test(m));
+  const celdas = (linea) => linea.replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map((c) => c.trim());
+
+  function leer(texto) {
+    const lineas = String(texto || '').split(/\r?\n/);
+    const escenarios = [];
+    let etiquetas = [];
+    let actual = null;
+    let tabla = null; // el bloque «Ejemplos» que se está leyendo
+    lineas.forEach((cruda, i) => {
+      const linea = cruda.trim();
+      if (!linea || linea.startsWith('#')) return;
+      if (linea.startsWith('|')) {
+        if (tabla) {
+          if (!tabla.columnas) tabla.columnas = celdas(linea);
+          else tabla.filas.push({ celdas: celdas(linea), linea: i + 1 });
+        }
+        return; // una tabla de datos de un paso (sin «Ejemplos») no se revisa
+      }
+      if (linea.startsWith('@')) { etiquetas = etiquetas.concat(linea.split(/\s+/)); return; }
+      if (/^(Ejemplos|Examples|Escenarios)\s*:/i.test(linea)) {
+        // Las etiquetas que estén encima de «Ejemplos» son de esa tabla, no del escenario siguiente.
+        etiquetas = [];
+        if (!actual) return;
+        tabla = { columnas: null, filas: [], linea: i + 1 };
+        actual.tablas.push(tabla);
+        return;
+      }
+      tabla = null;
+      const esc = linea.match(/^(Escenario|Ejemplo|Esquema del escenario|Scenario|Scenario Outline)\s*:\s*(.*)$/i);
+      if (esc) {
+        actual = { titulo: esc[2] || '(sin título)', linea: i + 1, etiquetas, pasos: [], tablas: [], esquema: /^(Esquema del escenario|Scenario Outline)$/i.test(esc[1]) };
+        escenarios.push(actual);
+        etiquetas = [];
+        return;
+      }
+      if (/^(Característica|Caracteristica|Feature|Antecedentes|Background|Regla|Rule)\s*:/i.test(linea)) { actual = null; etiquetas = []; return; }
+      const p = linea.match(PALABRAS);
+      if (p) {
+        if (!actual) { actual = { titulo: '(pasos sin «Escenario:»)', linea: i + 1, etiquetas, pasos: [], tablas: [], esquema: false }; escenarios.push(actual); etiquetas = []; }
+        actual.pasos.push({ tipo: p[1].toLowerCase(), texto: linea, linea: i + 1 });
+      }
+    });
+    return escenarios;
+  }
+
+  function revisar(texto) {
+    return leer(texto).map(evaluar);
+  }
+
+  function evaluar(e) {
+    const h = [];
+    // Desde Gherkin 6, «Escenario» y «Esquema del escenario» son sinónimos: con «Ejemplos», los dos dan una prueba por fila.
+    const escenarioConTabla = !e.esquema && e.tablas.length > 0;
+    if (escenarioConTabla) e = Object.assign({}, e, { esquema: true });
+    const agregar = (nivel, texto) => h.push({ nivel, texto });
+    // El tipo real de Y/Pero es el del paso anterior (la palabra es para leer mejor; los pasos corren en orden).
+    let previo = null;
+    const pasos = e.pasos.map((p) => {
+      let tipo = p.tipo;
+      if (/^(y|e|pero)$/.test(tipo)) tipo = previo || 'dado';
+      if (/^dad/.test(tipo)) tipo = 'dado';
+      previo = tipo;
+      return Object.assign({}, p, { tipoReal: tipo });
+    });
+    const tiene = (t) => pasos.some((p) => p.tipoReal === t);
+
+    // La tabla de Ejemplos (puede haber varias: se suman).
+    const columnas = (e.tablas.find((t) => t.columnas) || {}).columnas || [];
+    const filas = [].concat(...e.tablas.map((t) => t.filas));
+    const pruebas = e.esquema ? filas.length : 1;
+    const resumen = { titulo: e.titulo, linea: e.linea, id: null, esquema: !!e.esquema, columnas, filas: filas.map((f) => f.celdas), pruebas, pasos: pasos.length };
+
+    // El ID del caso, exacto.
+    const ids = e.etiquetas.filter((t) => ID_EXACTO.test(t));
+    const casi = e.etiquetas.filter((t) => !ID_EXACTO.test(t) && ID_CASI.test(t));
+    if (ids.length) {
+      resumen.id = ids[0];
+      agregar('ok', `Trazable: ${ids.join(' ')} (el ID del caso va en la etiqueta)`);
+    } else if (casi.length) {
+      const sugerido = (casi[0].match(/\d{3}/) || ['102'])[0];
+      agregar('error', `Encontré «${casi[0]}», pero el ID va exacto: @CP-${sugerido}. Es el puente con el reporte, Trello y Jira; si está mal escrito, nadie lo encuentra`);
+    } else {
+      agregar('error', 'Sin ID del caso: agrega una etiqueta como @CP-102 encima de «Escenario:»');
+    }
+
+    if (!pasos.length) { agregar('error', 'Todavía no tiene pasos (Dado, Cuando, Entonces)'); resumen.hallazgos = h; return resumen; }
+    ['dado', 'cuando', 'entonces'].forEach((t) => {
+      if (!tiene(t)) agregar('error', `Falta un «${t[0].toUpperCase() + t.slice(1)}»`);
+    });
+    const orden = pasos.map((p) => p.tipoReal);
+    if (orden.indexOf('cuando') > -1 && orden.indexOf('dado') > orden.indexOf('cuando')) agregar('aviso', 'El «Dado» va antes del «Cuando»: primero la precondición');
+    if (orden.filter((t, i) => t === 'cuando' && orden[i - 1] !== 'cuando').length > 1) agregar('aviso', 'Tiene más de un «Cuando»: ¿son dos escenarios? Si el caso lo pide (pedir código y confirmar), está bien');
+    if (pasos.length > 5) agregar('aviso', `Tiene ${pasos.length} pasos: con más de 5 suele estar contando la pantalla y no el negocio`);
+
+    // Los marcadores que usan los pasos (y el título, que en un Esquema también se llena con la fila).
+    const usados = new Set(marcadores(e.titulo));
+    pasos.forEach((p) => marcadores(p.texto).forEach((m) => usados.add(m)));
+    const conColumna = (m) => columnas.includes(m);
+
+    pasos.forEach((p) => {
+      const suyos = marcadores(p.texto);
+      if (!e.esquema && suyos.length) {
+        agregar('error', `Línea ${p.linea}: «<${suyos[0]}>» es un marcador del Esquema del escenario. Usa «Esquema del escenario:» con una tabla «Ejemplos» que tenga la columna «${suyos[0]}», o escribe el dato real (por ejemplo, $150.000)`);
+        return;
+      }
+      // En un Esquema, <monto> se llena con la fila de «Ejemplos»: cuenta como dato, no como HTML.
+      const texto = e.esquema ? p.texto.replace(MARCADOR, (todo, m) => (HTML.test(m) ? todo : '«X»')) : p.texto;
+      if (TECNICO.test(texto)) agregar('error', `Línea ${p.linea}: tiene un localizador o código («${p.texto}»). El escenario es del negocio; el localizador vive en el Page Object`);
+      else if (IMPERATIVO.test(p.texto)) agregar('error', `Línea ${p.linea}: describe la pantalla («${p.texto}»). Di QUÉ hace el cliente, no DÓNDE hace clic: «Cuando recarga $10.000…». El clic es asunto del Page Object`);
+      if (ESPERA_FIJA.test(p.texto)) agregar('error', `Línea ${p.linea}: una espera fija no es un paso del negocio. Playwright espera solo`);
+      if (CLAVE.test(p.texto)) agregar('error', `Línea ${p.linea}: la clave nunca va escrita en el escenario (sale del entorno)`);
+      if (p.tipoReal === 'entonces' && !DATO.test(texto)) agregar('aviso', `Línea ${p.linea}: este «Entonces» no tiene un dato que se pueda verificar (un monto, un texto entre «comillas»)`);
+    });
+
+    // El Esquema y sus Ejemplos.
+    if (e.esquema) {
+      if (!e.tablas.length || !columnas.length) {
+        agregar('error', 'Un «Esquema del escenario» necesita su tabla «Ejemplos»: la primera fila son los nombres de las columnas y cada fila siguiente es una prueba');
+      } else {
+        usados.forEach((m) => { if (!conColumna(m)) agregar('error', `«<${m}>» no tiene columna en «Ejemplos»: agrega la columna «${m}» o corrige el nombre`); });
+        columnas.forEach((c) => { if (c && !usados.has(c)) agregar('aviso', `La columna «${c}» no se usa en ningún paso: ¿sobra o falta un <${c}>?`); });
+        filas.forEach((f) => { if (f.celdas.length !== columnas.length) agregar('error', `Línea ${f.linea}: la fila tiene ${f.celdas.length} celdas y la tabla tiene ${columnas.length} columnas`); });
+        const vistas = new Map();
+        filas.forEach((f) => {
+          const clave = f.celdas.join('|');
+          if (vistas.has(clave)) agregar('aviso', `Línea ${f.linea}: la fila repite la de la línea ${vistas.get(clave)}: es la misma prueba dos veces`);
+          else vistas.set(clave, f.linea);
+        });
+        if (!filas.length) agregar('error', 'La tabla «Ejemplos» no tiene filas de datos: cada fila es una prueba');
+        else if (!marcadores(e.titulo).length) agregar('aviso', `El título no tiene ningún <marcador>: las ${filas.length} pruebas se llamarían igual en el reporte. Pon el dato en el título (por ejemplo «…: <monto>»)`);
+        if (filas.length) agregar('ok', `Salen ${filas.length} prueba${filas.length === 1 ? '' : 's'}, una por fila de «Ejemplos»`);
+      }
+    }
+    if (escenarioConTabla) agregar('aviso', 'Tiene «Ejemplos» bajo un «Escenario:». Cucumber igual saca una prueba por fila (desde Gherkin 6 son sinónimos), pero escribe «Esquema del escenario:» para que quien lo lea sepa que es una plantilla');
+
+    if (!h.some((x) => x.nivel !== 'ok')) agregar('ok', 'Declarativo, con Dado, Cuando y Entonces, y un esperado verificable');
+    resumen.hallazgos = h;
+    return resumen;
+  }
+
+  /**
+   * El texto para pegar en el chat de Teams (S8: lo que no está en el chat principal no pasó).
+   * Primera línea: «Sala 2 · CP-104 · 0 errores · salen 3 pruebas»; debajo, el escenario.
+   */
+  function paraElChat(texto, sala) {
+    const res = revisar(texto);
+    const errores = res.reduce((n, e) => n + e.hallazgos.filter((x) => x.nivel === 'error').length, 0);
+    const pruebas = res.reduce((n, e) => n + e.pruebas, 0);
+    const ids = res.map((e) => (e.id || '').replace('@', '')).filter(Boolean);
+    const cabeza = [sala, ids.length ? ids.join(', ') : 'sin ID', `${errores} error${errores === 1 ? '' : 'es'}`, `salen ${pruebas} prueba${pruebas === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+    return cabeza + '\n' + String(texto || '').trim();
+  }
+
+  const api = { revisar, paraElChat, leer };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else raiz.RevisorDeEscenarios = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/*
+ * EJECUTOR DE GHERKIN · EL CATÁLOGO DE PASOS (proyecto, dic.).
+ *
+ * La persona escribe el escenario en Gherkin, en español, y lo EJECUTA sin escribir código: el código vive
+ * aquí, del lado del curso, en un catálogo CERRADO y VISIBLE de pasos. Es lo que en Cucumber se llama
+ * «step definitions»: cada paso tiene un patrón con parámetros, una descripción, un ejemplo y su implementación.
+ *
+ * Lo usan dos ejecutores con el MISMO catálogo:
+ *   - laboratorio/ejecutor_gherkin.html (en el navegador, contra la versión en línea del Banco Demo,
+ *     con un almacén nuevo en memoria por escenario).
+ *   - tests/gherkin/features.spec.ts (Playwright en Node, contra el Banco Demo local por API, con ClienteBanco).
+ *
+ * Los pasos no saben con qué banco hablan: usan una INTERFAZ DE BANCO abstracta (la D de SOLID, S4).
+ * Cada ejecutor entrega su adaptador con estas operaciones (todas devuelven { estado, datos }, salvo dos):
+ *   login(usuario, clave) · otp(idDesafio, codigo) · leerCodigo(usuario) → el último código del buzón (texto)
+ *   cuentas() · transferir(origen, destino, monto) · recargar({ operador, numero, monto }) · confirmarRecarga(idDesafio, codigo)
+ *   inscribirBeneficiario(cuenta) · moverReloj({ hora: '20:15' } | { minutos: 30 }) · claveDe(usuario) → la clave de práctica
+ *
+ * El texto lo lee el revisor (laboratorio/revisor-escenarios.js, su función leer()): el revisor y el ejecutor
+ * leen el .feature de la misma manera. «Y» y «Pero» toman el tipo del paso anterior.
+ * Un paso que no está en el catálogo da «Paso no definido» y sugiere el más parecido (distancia de texto).
+ *
+ * CÓMO SE AGREGA UN PASO: ver docs/ejecutor-gherkin.md («Agregar un paso»). En corto: una entrada en PASOS
+ * con tipo, patrones, descripción, ejemplo y ejecutar(m, a); y que el ejemplo pase por el revisor sin errores.
+ */
+(function (raiz) {
+  const enNode = typeof module !== 'undefined' && module.exports;
+  const Revisor = enNode ? require('./revisor-escenarios.js') : raiz.RevisorDeEscenarios;
+
+  // ───────────── Los datos del Banco Demo que el catálogo conoce ─────────────
+  const USUARIOS = { ana: 'ana', luis: 'luis' };
+  const CUENTAS = { ahorros: '1000000001', corriente: '1000000002' };
+  /** La cuenta de otro cliente para «hoy ya transfirió» (la misma de src/datos/usuarios.ts). */
+  const DESTINO_DE_PRUEBA = '2000000001';
+  const OPERADOR_POR_DEFECTO = 'Claro'; // el de fabricaDeRecargas.valida()
+  const MAXIMO_SIN_CODIGO = 50000; // fabricaDeRecargas.hastaHaberRecargado: de a $50.000, ninguna pide código
+  const CODIGO_EQUIVOCADO = '000000'; // los códigos del banco van de 100000 a 999999: este nunca es el correcto
+  const ETIQUETA_DEL_CODIGO = 'Código de seguridad'; // lo que ve el cliente en la pantalla de Recargas
+
+  /** 150000 → «$150.000». El punto cada tres cifras, a mano: sale igual en cualquier equipo (como pesos() de la fábrica). */
+  const pesos = (n) => '$' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  // ───────────── Los parámetros de los patrones ─────────────
+  // {monto} · {texto} · {celular} · {cuenta} · {numero} · {operador} · {usuario} · {producto} · {hora}
+  // Con dos del mismo tipo en un patrón: {otro:texto}.
+  const TIPOS = {
+    monto: { re: '\\$\\s?\\d[\\d.]*', a: (t) => Number(t.replace(/\D/g, '')), ayuda: 'un monto en pesos', ej: '$10.000' },
+    texto: { re: '«[^»]*»|"[^"]*"|“[^”]*”', a: (t) => t.slice(1, -1), ayuda: 'un texto entre «comillas»', ej: '«Recarga exitosa»' },
+    celular: { re: '\\d+', a: String, ayuda: 'los dígitos del celular (el banco revisa si están bien)', ej: '3001234567' },
+    cuenta: { re: '\\d+', a: String, ayuda: 'el número de la cuenta', ej: '2000000002' },
+    numero: { re: '\\d+', a: Number, ayuda: 'un número entero', ej: '3' },
+    operador: { re: '[A-Za-zÁÉÍÓÚáéíóúÑñ]+', a: String, ayuda: 'Claro, Movistar, Tigo o WOM (otro nombre: el banco lo rechaza)', ej: 'Claro' },
+    usuario: { re: '[A-Za-zÁÉÍÓÚáéíóúÑñ]+', a: String, ayuda: 'Ana o Luis', ej: 'Ana' },
+    producto: { re: 'Ahorros|Corriente', a: String, ayuda: 'Ahorros o Corriente', ej: 'Ahorros' },
+    hora: { re: '\\d{1,2}:\\d{2}(?:\\s*(?:a\\.\\s?m\\.?|p\\.\\s?m\\.?|am|pm))?', a: aHora24, ayuda: 'una hora del reloj de pruebas', ej: '8:15 p. m.' },
+  };
+
+  /** «8:15 p. m.» → '20:15' · «7:59 a. m.» → '07:59' · «20:00» → '20:00'. */
+  function aHora24(t) {
+    const m = /^(\d{1,2}):(\d{2})\s*(.*)$/.exec(t.trim());
+    let h = Number(m[1]);
+    const pm = /^p/i.test(m[3]);
+    const am = /^a/i.test(m[3]);
+    if (pm && h < 12) h += 12;
+    if (am && h === 12) h = 0;
+    return String(h).padStart(2, '0') + ':' + m[2];
+  }
+
+  /**
+   * Un patrón legible → una expresión regular.
+   *   {tipo} o {nombre:tipo}  un parámetro      (a un|al)  una de varias      [ de prueba]  algo opcional
+   */
+  function compilar(patron) {
+    const nombres = [];
+    let re = '';
+    for (let i = 0; i < patron.length; i++) {
+      const c = patron[i];
+      if (c === '{') {
+        const fin = patron.indexOf('}', i);
+        const [nombre, tipo] = patron.slice(i + 1, fin).split(':').concat([]);
+        const t = TIPOS[tipo || nombre];
+        if (!t) throw new Error(`Tipo de parámetro desconocido en «${patron}»: ${tipo || nombre}`);
+        nombres.push({ nombre, tipo: t });
+        re += '(' + t.re + ')';
+        i = fin;
+      } else if (c === '[') re += '(?:';
+      else if (c === ']') re += ')?';
+      else if (c === '(') re += '(?:';
+      else if (c === ')' || c === '|') re += c;
+      else if (c === ' ') re += '\\s+';
+      else re += c.replace(/[.*+?^$\\]/g, '\\$&');
+    }
+    return { re: new RegExp('^' + re + '$', 'i'), nombres };
+  }
+
+  // ───────────── Las fallas de un paso: lo esperado contra lo obtenido ─────────────
+  class FallaDelPaso extends Error {
+    constructor(mensaje, esperado, obtenido) {
+      super(mensaje);
+      this.name = 'FallaDelPaso';
+      this.esperado = esperado;
+      this.obtenido = obtenido;
+    }
+  }
+  const fallar = (mensaje, esperado, obtenido) => { throw new FallaDelPaso(mensaje, esperado, obtenido); };
+
+  // ───────────── Lo que los pasos comparten en un escenario (el «mundo» de Cucumber) ─────────────
+  function nuevoMundo(banco) {
+    return { banco, usuario: null, nombre: '', ultima: null, desafioDeIngreso: null, desafioDeRecarga: null, sesion: false };
+  }
+
+  const usuarioDe = (nombre) => {
+    const u = USUARIOS[String(nombre).toLowerCase()];
+    if (!u) fallar(`El Banco Demo no tiene a «${nombre}»: los clientes de práctica son Ana y Luis`, 'Ana o Luis', nombre);
+    return u;
+  };
+  const exigirSesion = (m) => {
+    if (!m.sesion) fallar('Primero hay que abrir la sesión: «Dado que Ana tiene la sesión abierta»', 'la sesión abierta', 'sin sesión');
+  };
+
+  async function abrirSesion(m, nombre) {
+    const usuario = usuarioDe(nombre);
+    const login = await m.banco.login(usuario, m.banco.claveDe(usuario));
+    if (login.estado !== 200 || !login.datos.idDesafio) fallar(`No se pudo iniciar sesión como ${nombre}`, 'entrar al banco', `${login.estado} · ${login.datos.error || ''}`);
+    const codigo = await m.banco.leerCodigo(usuario);
+    const otp = await m.banco.otp(login.datos.idDesafio, codigo);
+    if (otp.estado !== 200) fallar('El banco no aceptó el código del SMS', 'entrar al banco', `${otp.estado} · ${otp.datos.error || ''}`);
+    Object.assign(m, { usuario, nombre: otp.datos.nombre || nombre, sesion: true, ultima: { operacion: 'ingreso', estado: otp.estado, datos: otp.datos } });
+  }
+
+  async function saldoDe(m, producto) {
+    exigirSesion(m);
+    const { estado, datos } = await m.banco.cuentas();
+    if (estado !== 200) fallar('El banco no entregó las cuentas', 'las cuentas', `${estado} · ${(datos && datos.error) || ''}`);
+    const cuenta = datos.find((c) => c.tipo.toLowerCase() === String(producto).toLowerCase());
+    if (!cuenta) fallar(`No hay cuenta de ${producto}`, producto, datos.map((c) => c.tipo).join(', '));
+    return cuenta.saldo;
+  }
+
+  /** «Hoy ya recargó $190.000»: recargas de a $50.000 por API (ninguna pide código), como hastaHaberRecargado(). */
+  async function yaRecargo(m, total) {
+    exigirSesion(m);
+    for (let falta = total; falta > 0; falta -= MAXIMO_SIN_CODIGO) {
+      const monto = Math.min(falta, MAXIMO_SIN_CODIGO);
+      const r = await m.banco.recargar({ operador: OPERADOR_POR_DEFECTO, numero: '3001234567', monto });
+      if (r.estado !== 201) fallar(`No se pudo preparar «hoy ya recargó ${pesos(total)}»: la recarga de ${pesos(monto)} no pasó`, 'recarga hecha (201)', `${r.estado} · ${r.datos.error || ''}`);
+    }
+  }
+
+  /** Lo último que el banco le dijo al cliente: el error, o el aviso de una operación que sí pasó. */
+  function mensajeObtenido(u) {
+    if (!u) return '(todavía no hizo nada)';
+    if (u.datos && u.datos.error) return u.datos.error;
+    if (u.datos && u.datos.mensaje) return u.datos.mensaje;
+    if (u.estado === 202) return `(sin mensaje: el banco pidió el «${ETIQUETA_DEL_CODIGO}»)`;
+    if (u.operacion === 'ingreso' && u.estado === 200) return u.datos.token ? `(sin mensaje: entró al banco como ${u.datos.nombre})` : '(sin mensaje: el banco aceptó el usuario y envió el código por SMS)';
+    if (u.estado === 201) return `(sin mensaje: el banco aceptó la ${u.operacion}, comprobante ${u.datos.comprobante})`;
+    return `(sin mensaje · respuesta ${u.estado})`;
+  }
+
+  /** El comprobante como lo pinta la pantalla (recargas.html y transferir.html), para buscar en él un texto. */
+  function textoDelComprobante(u) {
+    if (!u || u.estado !== 201) return null;
+    const d = u.datos;
+    if (u.operacion === 'recarga') return `Recarga exitosa\nComprobante: ${d.comprobante}\n${d.operador} · ${d.numero}\nValor: ${pesos(d.monto)}`;
+    if (u.operacion === 'transferencia') return `Transferencia exitosa\nComprobante: ${d.comprobante}\nMonto: ${pesos(d.monto)}\n4x1000: ${pesos(d.gmf)}\nTotal debitado: ${pesos(d.total)}`;
+    return null;
+  }
+
+  async function recargar(m, monto, numero, operador) {
+    exigirSesion(m);
+    const r = await m.banco.recargar({ operador: operador || OPERADOR_POR_DEFECTO, numero, monto });
+    m.ultima = { operacion: 'recarga', estado: r.estado, datos: r.datos };
+    m.desafioDeRecarga = r.estado === 202 ? r.datos.idDesafio : null;
+  }
+
+  async function transferir(m, monto, cuenta, producto) {
+    exigirSesion(m);
+    const origen = CUENTAS[String(producto || 'Ahorros').toLowerCase()];
+    const r = await m.banco.transferir(origen, cuenta, monto);
+    m.ultima = { operacion: 'transferencia', estado: r.estado, datos: r.datos };
+  }
+
+  async function escribirCodigo(m, codigo) {
+    if (!m.desafioDeIngreso) fallar('Primero hay que pedir el código: «Dado que Ana pidió entrar y le llegó el código por SMS»', 'un código pedido', 'ninguno');
+    const r = await m.banco.otp(m.desafioDeIngreso, codigo);
+    m.ultima = { operacion: 'ingreso', estado: r.estado, datos: r.datos };
+    if (r.estado === 200) Object.assign(m, { sesion: true, nombre: r.datos.nombre });
+  }
+
+  // ───────────── EL CATÁLOGO ─────────────
+  // tipo: el del paso (Dado, Cuando, Entonces). patrones: el primero es el que se muestra; los demás son otras formas de decirlo.
+  const PASOS = [
+    // ── Dado: la precondición ──
+    {
+      id: 'sesion-con-saldo', tipo: 'dado', grupo: 'Sesión y saldos',
+      patrones: ['que {usuario} tiene la sesión abierta y {monto} en {producto}'],
+      descripcion: 'Inicia sesión por API (usuario, clave del ambiente y el código del buzón de SMS) y comprueba el saldo de esa cuenta. Si el saldo no es ese, el paso queda en rojo.',
+      ejemplo: 'Dado que Ana tiene la sesión abierta y $1.500.000 en Ahorros',
+      async ejecutar(m, a) {
+        await abrirSesion(m, a.usuario);
+        const saldo = await saldoDe(m, a.producto);
+        if (saldo !== a.monto) fallar(`El saldo de ${a.producto} al empezar no es el del escenario`, pesos(a.monto), pesos(saldo));
+      },
+    },
+    {
+      id: 'sesion', tipo: 'dado', grupo: 'Sesión y saldos',
+      patrones: ['que {usuario} tiene la sesión abierta'],
+      descripcion: 'Inicia sesión por API. Cada escenario arranca con sesión nueva: Ahorros en $1.500.000 y Corriente en $250.000.',
+      ejemplo: 'Dado que Ana tiene la sesión abierta',
+      async ejecutar(m, a) { await abrirSesion(m, a.usuario); },
+    },
+    {
+      id: 'sesion-ya-recargo', tipo: 'dado', grupo: 'Recargas',
+      patrones: ['que {usuario} tiene la sesión abierta y hoy ya recargó {monto}'],
+      descripcion: 'Inicia sesión y deja hecho lo que «ya recargó hoy»: recargas por API de a $50.000 (ninguna pide código).',
+      ejemplo: 'Dado que Ana tiene la sesión abierta y hoy ya recargó $190.000',
+      async ejecutar(m, a) { await abrirSesion(m, a.usuario); await yaRecargo(m, a.monto); },
+    },
+    {
+      id: 'ya-recargo', tipo: 'dado', grupo: 'Recargas',
+      patrones: ['[que ]hoy ya recargó {monto}'],
+      descripcion: 'Con la sesión abierta, deja hecho lo que «ya recargó hoy» (de a $50.000 por API). Va después de «Dado que Ana tiene la sesión abierta».',
+      ejemplo: 'Y hoy ya recargó $200.000',
+      async ejecutar(m, a) { await yaRecargo(m, a.monto); },
+    },
+    {
+      id: 'ya-transfirio', tipo: 'dado', grupo: 'Transferencias',
+      patrones: ['[que ]hoy ya transfirió {monto}'],
+      descripcion: 'Con la sesión abierta, deja hecha una transferencia por ese monto desde Ahorros a la cuenta 2000000001 (otro cliente). Sirve para el tope diario.',
+      ejemplo: 'Y hoy ya transfirió $1.300.000',
+      async ejecutar(m, a) {
+        exigirSesion(m);
+        const r = await m.banco.transferir(CUENTAS.ahorros, DESTINO_DE_PRUEBA, a.monto);
+        if (r.estado !== 201) fallar(`No se pudo preparar «hoy ya transfirió ${pesos(a.monto)}»`, 'transferencia hecha (201)', `${r.estado} · ${r.datos.error || ''}`);
+      },
+    },
+    {
+      id: 'pidio-codigo', tipo: 'dado', grupo: 'Ingreso y código',
+      patrones: ['que {usuario} pidió entrar y le llegó el código por SMS'],
+      descripcion: 'Hace el login (usuario y clave del ambiente) y se queda en el paso del código: el código llega al buzón de SMS de práctica.',
+      ejemplo: 'Dado que Ana pidió entrar y le llegó el código por SMS',
+      async ejecutar(m, a) {
+        const usuario = usuarioDe(a.usuario);
+        const r = await m.banco.login(usuario, m.banco.claveDe(usuario));
+        if (r.estado !== 200) fallar(`No se pudo pedir el código como ${a.usuario}`, 'el código enviado (200)', `${r.estado} · ${r.datos.error || ''}`);
+        Object.assign(m, { usuario, desafioDeIngreso: r.datos.idDesafio, ultima: { operacion: 'ingreso', estado: r.estado, datos: r.datos } });
+      },
+    },
+    {
+      id: 'reloj', tipo: 'dado', grupo: 'Reloj de pruebas',
+      patrones: ['que son las {hora}', 'son las {hora}'],
+      descripcion: 'Pone el reloj de pruebas de la sesión en esa hora (la del computador no cuenta). Sin este paso, el reloj marca las 10:00 a. m.',
+      ejemplo: 'Y son las 8:15 p. m.',
+      async ejecutar(m, a) {
+        exigirSesion(m);
+        const r = await m.banco.moverReloj({ hora: a.hora });
+        if (r.estado !== 200) fallar('El banco no movió el reloj de pruebas', a.hora, `${r.estado} · ${r.datos.error || ''}`);
+      },
+    },
+    {
+      id: 'ya-inscribio', tipo: 'dado', grupo: 'Beneficiarios',
+      patrones: ['[que ]inscribió la cuenta {cuenta} como beneficiario hace {numero} minutos', '[que ]inscribió la cuenta {cuenta} como beneficiario'],
+      descripcion: 'Con la sesión abierta, inscribe la cuenta como beneficiario y, si el paso lo dice, hace pasar esos minutos en el reloj de pruebas.',
+      ejemplo: 'Y inscribió la cuenta 2000000002 como beneficiario hace 29 minutos',
+      async ejecutar(m, a) {
+        exigirSesion(m);
+        const r = await m.banco.inscribirBeneficiario(a.cuenta);
+        if (r.estado !== 201) fallar(`No se pudo inscribir la cuenta ${a.cuenta}`, 'beneficiario inscrito (201)', `${r.estado} · ${r.datos.error || ''}`);
+        if (a.numero) await m.banco.moverReloj({ minutos: a.numero });
+      },
+    },
+
+    // ── Cuando: lo que hace el cliente ──
+    {
+      id: 'recarga', tipo: 'cuando', grupo: 'Recargas',
+      patrones: [
+        'recarga {monto} a un celular {operador} {celular}',
+        'recarga {monto} al celular de prueba {celular}[, cuyo operador no responde]',
+        'recarga {monto} al celular {celular}',
+      ],
+      descripcion: 'Recarga desde Ahorros. Sin operador, va a Claro. Con el celular de prueba 3000000504 el operador no responde. Más de $50.000: el banco pide el código de seguridad.',
+      ejemplo: 'Cuando recarga $10.000 a un celular Claro 3001234567',
+      ejemplos: ['Cuando recarga $10.000 al celular 300123', 'Cuando recarga $20.000 al celular de prueba 3000000504, cuyo operador no responde'],
+      async ejecutar(m, a) { await recargar(m, a.monto, a.celular, a.operador); },
+    },
+    {
+      id: 'confirma-recarga', tipo: 'cuando', grupo: 'Recargas',
+      patrones: ['confirma con el código que le llegó por SMS'],
+      descripcion: 'Lee el último código del buzón de SMS y confirma la recarga que pidió código.',
+      ejemplo: 'Cuando confirma con el código que le llegó por SMS',
+      async ejecutar(m) {
+        if (!m.desafioDeRecarga) fallar('No hay una recarga esperando código: la recarga anterior no lo pidió', 'una recarga de más de $50.000', mensajeObtenido(m.ultima));
+        const codigo = await m.banco.leerCodigo(m.usuario);
+        const r = await m.banco.confirmarRecarga(m.desafioDeRecarga, codigo);
+        m.ultima = { operacion: 'recarga', estado: r.estado, datos: r.datos };
+      },
+    },
+    {
+      id: 'confirma-mal', tipo: 'cuando', grupo: 'Recargas',
+      patrones: ['confirma con un código equivocado'],
+      descripcion: 'Confirma la recarga que pidió código con un código que no es el del SMS.',
+      ejemplo: 'Cuando confirma con un código equivocado',
+      async ejecutar(m) {
+        if (!m.desafioDeRecarga) fallar('No hay una recarga esperando código: la recarga anterior no lo pidió', 'una recarga de más de $50.000', mensajeObtenido(m.ultima));
+        const r = await m.banco.confirmarRecarga(m.desafioDeRecarga, CODIGO_EQUIVOCADO);
+        m.ultima = { operacion: 'recarga', estado: r.estado, datos: r.datos };
+      },
+    },
+    {
+      id: 'transfiere', tipo: 'cuando', grupo: 'Transferencias',
+      patrones: ['transfiere {monto} desde {producto} a la cuenta {cuenta}', 'transfiere {monto} a la cuenta {cuenta}'],
+      descripcion: 'Transfiere a otra cuenta. Sin decir desde dónde, sale de Ahorros. El banco cobra el 4x1000.',
+      ejemplo: 'Cuando transfiere $100.000 desde Ahorros a la cuenta 2000000001',
+      ejemplos: ['Cuando transfiere $100.000 a la cuenta 2000000001'],
+      async ejecutar(m, a) { await transferir(m, a.monto, a.cuenta, a.producto); },
+    },
+    {
+      id: 'inscribe', tipo: 'cuando', grupo: 'Beneficiarios',
+      patrones: ['inscribe la cuenta {cuenta} como beneficiario'],
+      descripcion: 'Inscribe una cuenta como beneficiario. Se le puede transferir 30 minutos después (del reloj de pruebas).',
+      ejemplo: 'Cuando inscribe la cuenta 2000000002 como beneficiario',
+      async ejecutar(m, a) {
+        exigirSesion(m);
+        const r = await m.banco.inscribirBeneficiario(a.cuenta);
+        m.ultima = { operacion: 'inscripción', estado: r.estado, datos: r.datos };
+      },
+    },
+    {
+      id: 'pasan-minutos', tipo: 'cuando', grupo: 'Reloj de pruebas',
+      patrones: ['(pasan|pasa) {numero} (minutos|minuto)'],
+      descripcion: 'Hace pasar esos minutos en el reloj de pruebas de la sesión. Nadie espera de verdad: la prueba dura lo mismo.',
+      ejemplo: 'Cuando pasan 30 minutos',
+      async ejecutar(m, a) {
+        exigirSesion(m);
+        const r = await m.banco.moverReloj({ minutos: a.numero });
+        if (r.estado !== 200) fallar('El banco no movió el reloj de pruebas', `${a.numero} minutos`, `${r.estado} · ${r.datos.error || ''}`);
+      },
+    },
+    {
+      id: 'escribe-codigo', tipo: 'cuando', grupo: 'Ingreso y código',
+      patrones: ['escribe el código que le llegó por SMS'],
+      descripcion: 'Escribe el código de ingreso que llegó al buzón de SMS de práctica.',
+      ejemplo: 'Cuando escribe el código que le llegó por SMS',
+      async ejecutar(m) { await escribirCodigo(m, await m.banco.leerCodigo(m.usuario)); },
+    },
+    {
+      id: 'escribe-mal', tipo: 'cuando', grupo: 'Ingreso y código',
+      patrones: ['escribe {numero} veces un código equivocado', 'escribe un código equivocado'],
+      descripcion: 'Escribe un código de ingreso que no es el del SMS (una o varias veces). Al tercero, el banco bloquea ese código.',
+      ejemplo: 'Cuando escribe 3 veces un código equivocado',
+      ejemplos: ['Cuando escribe un código equivocado'],
+      async ejecutar(m, a) { for (let i = 0; i < (a.numero || 1); i++) await escribirCodigo(m, CODIGO_EQUIVOCADO); },
+    },
+    {
+      id: 'intenta-entrar', tipo: 'cuando', grupo: 'Ingreso y código',
+      patrones: ['intenta entrar con el usuario {texto}'],
+      descripcion: 'Intenta entrar con ese usuario y la clave de práctica del ambiente (la clave nunca va en el escenario).',
+      ejemplo: 'Cuando intenta entrar con el usuario «bloqueado»',
+      async ejecutar(m, a) {
+        const r = await m.banco.login(a.texto, m.banco.claveDe(a.texto));
+        m.ultima = { operacion: 'ingreso', estado: r.estado, datos: r.datos };
+        Object.assign(m, { usuario: String(a.texto).toLowerCase(), desafioDeIngreso: r.datos.idDesafio || null });
+      },
+    },
+
+    // ── Entonces: el resultado esperado, con su dato ──
+    {
+      id: 'mensaje', tipo: 'entonces', grupo: 'Resultados',
+      patrones: ['ve el mensaje {texto}'],
+      descripcion: 'Compara, letra por letra, el mensaje que el banco le muestra al cliente (el error o el aviso de la última operación).',
+      ejemplo: 'Entonces ve el mensaje «El celular debe tener 10 dígitos y empezar por 3»',
+      async ejecutar(m, a) {
+        const obtenido = mensajeObtenido(m.ultima);
+        if (obtenido.trim() !== a.texto.trim()) fallar('El mensaje no es el esperado', a.texto, obtenido);
+      },
+    },
+    {
+      id: 'comprobante', tipo: 'entonces', grupo: 'Resultados',
+      patrones: ['ve el comprobante {texto} con {otro:texto}', 've el comprobante con {texto}', 've el comprobante {texto}'],
+      descripcion: 'La última recarga o transferencia salió con comprobante, y el comprobante dice esos textos (como en la pantalla: «Recarga exitosa», «Valor: $10.000», «Claro · 3001234567»).',
+      ejemplo: 'Entonces ve el comprobante «Recarga exitosa» con «Valor: $10.000»',
+      ejemplos: ['Entonces ve el comprobante «Recarga exitosa»', 'Entonces ve el comprobante con «Valor: $60.000»'],
+      async ejecutar(m, a) {
+        const texto = textoDelComprobante(m.ultima);
+        const buscados = [a.texto, a.otro].filter((x) => x !== undefined);
+        if (texto === null) fallar('No salió comprobante', buscados.map((b) => `«${b}»`).join(' y '), mensajeObtenido(m.ultima));
+        const falta = buscados.find((b) => !texto.includes(b));
+        if (falta !== undefined) fallar(`El comprobante no dice «${falta}»`, falta, texto.replace(/\n/g, ' · '));
+      },
+    },
+    {
+      id: 'pide-codigo', tipo: 'entonces', grupo: 'Resultados',
+      patrones: ['el banco le pide el {texto}'],
+      descripcion: 'La última recarga quedó esperando el código de seguridad (más de $50.000).',
+      ejemplo: 'Entonces el banco le pide el «Código de seguridad»',
+      async ejecutar(m, a) {
+        if (a.texto !== ETIQUETA_DEL_CODIGO) fallar(`El banco pide el «${ETIQUETA_DEL_CODIGO}»: así se llama en la pantalla`, ETIQUETA_DEL_CODIGO, a.texto);
+        if (!m.ultima || m.ultima.estado !== 202) fallar('El banco no pidió el código', `el «${ETIQUETA_DEL_CODIGO}»`, mensajeObtenido(m.ultima));
+      },
+    },
+    {
+      id: 'no-pide-codigo', tipo: 'entonces', grupo: 'Resultados',
+      patrones: ['el banco no le pide el {texto}'],
+      descripcion: 'La última recarga no quedó esperando el código de seguridad.',
+      ejemplo: 'Y el banco no le pide el «Código de seguridad»',
+      async ejecutar(m) {
+        if (m.ultima && m.ultima.estado === 202) fallar('El banco sí pidió el código', 'sin código', `el «${ETIQUETA_DEL_CODIGO}»`);
+      },
+    },
+    {
+      id: 'saldo', tipo: 'entonces', grupo: 'Resultados',
+      patrones: ['su saldo de {producto} (queda|sigue) en {monto}'],
+      descripcion: 'Pide las cuentas al banco y compara el saldo de esa cuenta.',
+      ejemplo: 'Y su saldo de Ahorros queda en $1.490.000',
+      ejemplos: ['Y su saldo de Ahorros sigue en $1.500.000'],
+      async ejecutar(m, a) {
+        const saldo = await saldoDe(m, a.producto);
+        if (saldo !== a.monto) fallar(`El saldo de ${a.producto} no es el esperado`, pesos(a.monto), pesos(saldo));
+      },
+    },
+    {
+      id: 'entra', tipo: 'entonces', grupo: 'Resultados',
+      patrones: ['entra al banco y ve su nombre {texto}'],
+      descripcion: 'El último intento de entrar abrió la sesión y el banco muestra ese nombre.',
+      ejemplo: 'Entonces entra al banco y ve su nombre «Ana Pérez»',
+      async ejecutar(m, a) {
+        const u = m.ultima;
+        if (!u || u.operacion !== 'ingreso' || u.estado !== 200 || !u.datos.token) fallar('No entró al banco', `entrar como «${a.texto}»`, mensajeObtenido(u));
+        if (u.datos.nombre !== a.texto) fallar('El nombre no es el esperado', a.texto, u.datos.nombre);
+      },
+    },
+  ];
+
+  // Compilar una vez.
+  PASOS.forEach((p) => { p.compilados = p.patrones.map(compilar); });
+
+  // ───────────── Buscar un paso, o sugerir el más parecido ─────────────
+  const PALABRA = /^\s*(Dado|Dada|Dados|Dadas|Cuando|Entonces|Y|E|Pero)\b\s*/i;
+  const limpiar = (texto) => {
+    const t = String(texto).replace(PALABRA, '').trim();
+    return /[^»"”]\.$/.test(t) ? t.slice(0, -1).trim() : t; // un punto final sobra (salvo dentro de «comillas»)
+  };
+
+  function buscar(texto, tipo) {
+    const t = limpiar(texto);
+    const hallados = [];
+    for (const p of PASOS) {
+      for (const c of p.compilados) {
+        const r = c.re.exec(t);
+        if (!r) continue;
+        const args = {};
+        c.nombres.forEach((n, i) => { if (r[i + 1] !== undefined) args[n.nombre] = n.tipo.a(r[i + 1]); });
+        hallados.push({ paso: p, args });
+        break;
+      }
+    }
+    // Si dos pasos sirven, gana el del mismo tipo (Dado, Cuando o Entonces).
+    return hallados.find((h) => h.paso.tipo === tipo) || hallados[0] || null;
+  }
+
+  const normalizar = (t) => limpiar(t).toLowerCase()
+    .replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, '«»')
+    .replace(/\$\s?[\d.]+/g, '$')
+    .replace(/\d+(:\d+)?/g, '#')
+    .replace(/\s+/g, ' ');
+
+  function distancia(a, b) {
+    const fila = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      let previo = fila[0];
+      fila[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const guardado = fila[j];
+        fila[j] = Math.min(fila[j] + 1, fila[j - 1] + 1, previo + (a[i - 1] === b[j - 1] ? 0 : 1));
+        previo = guardado;
+      }
+    }
+    return fila[b.length];
+  }
+
+  /** El paso del catálogo más parecido a un texto que no está: { paso, ejemplo, distancia }. */
+  function sugerir(texto) {
+    const n = normalizar(texto);
+    let mejor = null;
+    for (const p of PASOS) {
+      for (const ej of [p.ejemplo].concat(p.ejemplos || [])) {
+        const d = distancia(n, normalizar(ej));
+        if (!mejor || d < mejor.distancia) mejor = { paso: p, ejemplo: ej, distancia: d };
+      }
+    }
+    return mejor;
+  }
+
+  // ───────────── Del .feature a los casos que se ejecutan (una fila de Ejemplos = un caso) ─────────────
+  const MARCADOR = /<([^<>]+)>/g;
+  function llenar(texto, columnas, fila) {
+    return String(texto).replace(MARCADOR, (todo, m) => {
+      const i = columnas.indexOf(m.trim());
+      return i > -1 && fila[i] !== undefined ? fila[i] : todo;
+    });
+  }
+
+  /**
+   * Los casos del texto, en orden: un Escenario es un caso; un Esquema da un caso por fila de «Ejemplos».
+   * Cada caso: { titulo, id, etiquetas, linea, fila, pasos: [{ palabra, tipo, texto, textoCompleto, linea }], pendiente }
+   * Los títulos salen únicos (si dos se llaman igual, se les agrega la línea o la fila): Playwright no corre títulos repetidos.
+   */
+  function casos(texto) {
+    const salida = [];
+    const vistos = {};
+    const unico = (t, extra) => {
+      let titulo = t;
+      if (vistos[titulo]) titulo = `${t} (${extra})`;
+      let k = 2;
+      while (vistos[titulo]) titulo = `${t} (${extra} · ${k++})`;
+      vistos[titulo] = true;
+      return titulo;
+    };
+    Revisor.leer(texto).forEach((e) => {
+      const id = (e.etiquetas.find((t) => /^@CP-\d{3}$/.test(t)) || '').replace('@', '') || null;
+      let previo = null;
+      const pasos = e.pasos.map((p) => {
+        let tipo = p.tipo;
+        if (/^(y|e|pero)$/.test(tipo)) tipo = previo || 'dado';
+        if (/^dad/.test(tipo)) tipo = 'dado';
+        previo = tipo;
+        const palabra = (p.texto.match(PALABRA) || ['', ''])[1];
+        return { palabra, tipo, texto: limpiar(p.texto), textoCompleto: p.texto.trim(), linea: p.linea };
+      });
+      const columnas = (e.tablas.find((t) => t.columnas) || {}).columnas || [];
+      const filas = [].concat(...e.tablas.map((t) => t.filas));
+      const base = { id, etiquetas: e.etiquetas.slice(), linea: e.linea, esquema: e.esquema || e.tablas.length > 0 };
+      const nombre = (t) => (id ? `${id} · ${t}` : t);
+      if (!pasos.length) {
+        salida.push(Object.assign({}, base, { titulo: unico(nombre(e.titulo), `línea ${e.linea}`), fila: null, pasos, pendiente: 'Todavía no tiene pasos' }));
+      } else if (base.esquema && !filas.length) {
+        salida.push(Object.assign({}, base, { titulo: unico(nombre(e.titulo), `línea ${e.linea}`), fila: null, pasos, pendiente: 'Es un Esquema sin filas en «Ejemplos»: cada fila es una prueba' }));
+      } else if (base.esquema) {
+        filas.forEach((f, k) => {
+          const valores = {};
+          columnas.forEach((c, i) => { valores[c] = f.celdas[i]; });
+          salida.push(Object.assign({}, base, {
+            titulo: unico(nombre(llenar(e.titulo, columnas, f.celdas)), `fila ${k + 1}`),
+            fila: { numero: k + 1, linea: f.linea, valores },
+            pasos: pasos.map((p) => Object.assign({}, p, { texto: llenar(p.texto, columnas, f.celdas), textoCompleto: llenar(p.textoCompleto, columnas, f.celdas) })),
+            pendiente: null,
+          }));
+        });
+      } else {
+        salida.push(Object.assign({}, base, { titulo: unico(nombre(e.titulo), `línea ${e.linea}`), fila: null, pasos, pendiente: null }));
+      }
+    });
+    return salida;
+  }
+
+  // ───────────── Ejecutar ─────────────
+  const ahora = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+  /**
+   * Ejecuta UN caso contra un banco (el adaptador). No lanza errores: devuelve el resultado paso a paso.
+   * opciones.envolver(paso, correr): para que Playwright meta cada paso en un test.step (correr lanza si el paso falla).
+   * opciones.omitir(paso): para mostrar los pasos que no se corrieron después de una falla.
+   */
+  async function ejecutarCaso(caso, banco, opciones = {}) {
+    const envolver = opciones.envolver || ((paso, correr) => correr());
+    const omitir = opciones.omitir || (async () => {});
+    const resultado = { titulo: caso.titulo, id: caso.id, etiquetas: caso.etiquetas, linea: caso.linea, fila: caso.fila, estado: 'verde', pasos: [], mensaje: '' };
+    if (caso.pendiente) {
+      resultado.estado = 'pendiente';
+      resultado.mensaje = caso.pendiente;
+      resultado.pasos = caso.pasos.map((p) => ({ palabra: p.palabra, texto: p.textoCompleto, linea: p.linea, estado: 'omitido' }));
+      return resultado;
+    }
+    const m = nuevoMundo(banco);
+    let fallo = null;
+    for (const p of caso.pasos) {
+      const r = { palabra: p.palabra, texto: p.textoCompleto, linea: p.linea, estado: 'verde', paso: null };
+      resultado.pasos.push(r);
+      if (fallo) { r.estado = 'omitido'; await omitir(p); continue; }
+      const hallado = buscar(p.texto, p.tipo);
+      const inicio = ahora();
+      try {
+        await envolver(p, async () => {
+          if (!hallado) {
+            const s = sugerir(p.texto);
+            r.estado = 'no definido';
+            r.sugerencia = s ? s.ejemplo : null;
+            throw new FallaDelPaso(`Paso no definido: «${p.textoCompleto}». No está en el catálogo de pasos.` + (s ? ` ¿Quisiste decir «${s.ejemplo}»?` : ''), 'un paso del catálogo', p.textoCompleto);
+          }
+          r.paso = hallado.paso.id;
+          await hallado.paso.ejecutar(m, hallado.args);
+        });
+      } catch (e) {
+        if (r.estado !== 'no definido') r.estado = 'rojo';
+        r.mensaje = e.message;
+        if (e.esperado !== undefined) { r.esperado = e.esperado; r.obtenido = e.obtenido; }
+        fallo = r;
+      }
+      r.ms = Math.round(ahora() - inicio);
+    }
+    if (fallo) {
+      resultado.estado = 'rojo';
+      resultado.mensaje = `Línea ${fallo.linea} · ${fallo.texto}\n${fallo.mensaje}` + (fallo.esperado !== undefined && fallo.estado !== 'no definido' ? `\n  Esperado: ${fallo.esperado}\n  Obtenido: ${fallo.obtenido}` : '');
+    }
+    return resultado;
+  }
+
+  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  function resumir(escenarios) {
+    const verdes = escenarios.filter((e) => e.estado === 'verde').length;
+    const rojos = escenarios.filter((e) => e.estado === 'rojo').length;
+    const pendientes = escenarios.filter((e) => e.estado === 'pendiente').length;
+    const ejecutados = verdes + rojos;
+    const texto = `${plural(ejecutados, 'escenario', 'escenarios')}, ${verdes} en verde, ${rojos} en rojo` + (pendientes ? ` (y ${plural(pendientes, 'sin ejecutar', 'sin ejecutar')}: les faltan pasos o Ejemplos)` : '');
+    return { total: escenarios.length, ejecutados, verdes, rojos, pendientes, texto };
+  }
+
+  /**
+   * Ejecuta todo el texto: cada caso con un banco NUEVO (crearBanco(caso) se llama una vez por caso).
+   * alTerminar(resultado) se llama al terminar cada caso (para pintar el reporte mientras corre).
+   */
+  async function ejecutar(texto, crearBanco, opciones = {}) {
+    const escenarios = [];
+    for (const caso of casos(texto)) {
+      const r = await ejecutarCaso(caso, caso.pendiente ? null : await crearBanco(caso), opciones);
+      escenarios.push(r);
+      if (opciones.alTerminar) await opciones.alTerminar(r);
+    }
+    return { fecha: new Date().toISOString(), resumen: resumir(escenarios), escenarios };
+  }
+
+  /** El reporte en Markdown, para pegar en Trello o Jira. */
+  function aMarkdown(reporte, titulo) {
+    const ICONO = { verde: '✓', rojo: '✗', 'no definido': '?', omitido: '–', pendiente: '…' };
+    const l = [`## ${titulo || 'Ejecución de Gherkin · Banco Demo'}`, '', `**${reporte.resumen.texto}**`, `Fecha: ${reporte.fecha.slice(0, 16).replace('T', ' ')} (UTC)`, ''];
+    reporte.escenarios.forEach((e) => {
+      l.push(`### ${ICONO[e.estado]} ${e.titulo}` + (e.estado === 'pendiente' ? ` · sin ejecutar: ${e.mensaje}` : ''));
+      if (e.etiquetas && e.etiquetas.length) l.push(`Etiquetas: ${e.etiquetas.join(' ')}`);
+      e.pasos.forEach((p) => {
+        let linea = `- ${ICONO[p.estado]} ${p.texto}`;
+        if (p.estado === 'no definido') linea += ` — **paso no definido**` + (p.sugerencia ? `; ¿quisiste decir «${p.sugerencia}»?` : '');
+        else if (p.estado === 'rojo') linea += ` — **esperado:** ${p.esperado !== undefined ? p.esperado : '?'} · **obtenido:** ${p.obtenido !== undefined ? p.obtenido : p.mensaje}`;
+        l.push(linea);
+      });
+      l.push('');
+    });
+    l.push('_Ejecutado con el catálogo de pasos del Bootcamp QA (laboratorio/catalogo-pasos.js) sobre el Banco Demo de práctica._');
+    return l.join('\n');
+  }
+
+  // ───────────── El adaptador de la versión en línea (api-estatica.js), para el navegador ─────────────
+  /**
+   * La interfaz de banco sobre la versión en línea: api es la función de crearApiEstatica(almacen) y almacen,
+   * el mismo almacén (ahí va el token, como lo guarda la pantalla de login).
+   */
+  function bancoEnLinea(api, almacen) {
+    const post = (ruta, cuerpo) => api(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
+    return {
+      claveDe: () => 'Clave123', // la clave de práctica de la versión en línea (la misma para todos)
+      login: (usuario, clave) => post('/api/login', { usuario, clave }),
+      async otp(idDesafio, codigo) {
+        const r = await post('/api/otp', { idDesafio, codigo });
+        if (r.estado === 200) almacen.setItem('token', r.datos.token);
+        return r;
+      },
+      async leerCodigo(usuario) {
+        const { datos } = await api('/api/buzon?usuario=' + encodeURIComponent(usuario));
+        if (!datos.length) fallar(`El buzón de SMS de ${usuario} está vacío`, 'un código en el buzón', 'buzón vacío');
+        return datos[0].codigo;
+      },
+      cuentas: () => api('/api/cuentas'),
+      transferir: (origen, destino, monto) => post('/api/transferencias', { origen, destino, monto }),
+      recargar: (recarga) => post('/api/recargas', recarga),
+      confirmarRecarga: (idDesafio, codigo) => post('/api/recargas/confirmar', { idDesafio, codigo }),
+      inscribirBeneficiario: (cuenta) => post('/api/beneficiarios', { cuenta }),
+      moverReloj: (cambio) => post('/api/pruebas/reloj', cambio),
+    };
+  }
+
+  /** Un almacén nuevo, en memoria, con la forma de localStorage: uno por escenario. */
+  function almacenEnMemoria() {
+    const datos = new Map();
+    return {
+      getItem: (k) => (datos.has(k) ? datos.get(k) : null),
+      setItem: (k, v) => { datos.set(k, String(v)); },
+      removeItem: (k) => { datos.delete(k); },
+      clear: () => datos.clear(),
+      key: (i) => Array.from(datos.keys())[i] ?? null,
+      get length() { return datos.size; },
+    };
+  }
+
+  const NOMBRE_TIPO = { dado: 'Dado', cuando: 'Cuando', entonces: 'Entonces' };
+  /** El catálogo para mostrarlo (la pestaña «Catálogo de pasos» y la documentación). */
+  const listar = () => PASOS.map((p) => ({ id: p.id, tipo: NOMBRE_TIPO[p.tipo], grupo: p.grupo, patrones: p.patrones.slice(), descripcion: p.descripcion, ejemplo: p.ejemplo, ejemplos: (p.ejemplos || []).slice() }));
+  const parametros = () => Object.keys(TIPOS).map((k) => ({ nombre: k, ayuda: TIPOS[k].ayuda, ejemplo: TIPOS[k].ej }));
+
+  const api = { PASOS, listar, parametros, buscar, sugerir, casos, ejecutarCaso, ejecutar, resumir, aMarkdown, bancoEnLinea, almacenEnMemoria, pesos, FallaDelPaso };
+  if (enNode) module.exports = api;
+  else raiz.CatalogoDePasos = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(() => { const module = { exports: {} };
+// Reglas de negocio del Banco Demo. Las usan el servidor y las pruebas.
+
+/** 4x1000: impuesto de 4 pesos por cada 1.000 transferidos, en pesos enteros. */
+function calcularGmf(monto) {
+  return Math.round((monto * 4) / 1000); // <-- LÍNEA DEL LAB: cambia round por floor
+}
+
+const MONTO_MINIMO = 1000;
+const MONTO_MAXIMO = 2000000;
+
+/** Devuelve el mensaje de error de la transferencia, o null si es válida. */
+function validarTransferencia({ origen, destino, monto, saldo }) {
+  if (!/^\d{10}$/.test(String(destino ?? ''))) return 'La cuenta destino debe tener 10 dígitos';
+  if (String(destino) === String(origen)) return 'La cuenta destino debe ser diferente a la de origen';
+  if (!Number.isInteger(monto) || monto <= 0) return 'El monto debe ser un número entero positivo';
+  if (monto <= MONTO_MINIMO) return 'El monto mínimo es $1.000';
+  if (monto > MONTO_MAXIMO) return 'El monto máximo por transferencia es $2.000.000';
+  if (monto + calcularGmf(monto) > saldo) return 'Saldo insuficiente';
+  return null;
+}
+
+// ---------- Recargas a celular (S5) ----------
+// Como en una billetera digital real: operadores, montos, un código extra para montos altos y un límite diario.
+const OPERADORES = ['Claro', 'Movistar', 'Tigo', 'WOM'];
+const RECARGA_MINIMA = 1000;
+const RECARGA_MAXIMA = 100000;
+/** Desde este monto (sin incluirlo) el banco pide un código de seguridad adicional. */
+const RECARGA_CON_CODIGO = 50000;
+const LIMITE_DIARIO_RECARGAS = 200000;
+/**
+ * Números "mágicos" del ambiente de pruebas, como las tarjetas de prueba de una pasarela de pagos:
+ * con ellos el operador simulado responde siempre lo mismo y se pueden probar los casos difíciles.
+ */
+const NUMEROS_SANDBOX = { operadorCaido: '3000000504' };
+
+/** Devuelve el mensaje de error de la recarga, o null si es válida. */
+function validarRecarga({ operador, numero, monto, saldo, recargadoHoy = 0 }) {
+  if (!OPERADORES.includes(operador)) return 'Elige un operador';
+  if (!/^3\d{9}$/.test(String(numero ?? ''))) return 'El celular debe tener 10 dígitos y empezar por 3';
+  if (!Number.isInteger(monto) || monto <= 0) return 'El monto debe ser un número entero positivo';
+  if (monto < RECARGA_MINIMA) return 'La recarga mínima es $1.000';
+  if (monto > RECARGA_MAXIMA) return 'La recarga máxima es $100.000';
+  if (recargadoHoy + monto > LIMITE_DIARIO_RECARGAS) return 'Superaste el límite diario de recargas ($200.000)';
+  if (monto > saldo) return 'Saldo insuficiente';
+  return null;
+}
+
+/**
+ * Aplica la recarga sobre la sesión (todo vive en memoria). Lo usan el servidor y la versión en línea.
+ * El operador simulado responde según el número: con NUMEROS_SANDBOX.operadorCaido no contesta.
+ */
+function hacerRecarga(sesion, { operador, numero, monto }, comprobante) {
+  const ahorros = sesion.cuentas[0];
+  ahorros.saldo -= monto;
+  if (numero === NUMEROS_SANDBOX.operadorCaido) {
+    return { estado: 504, demora: 1500, datos: { error: 'El operador no responde. Intenta más tarde.' } };
+  }
+  sesion.recargadoHoy = (sesion.recargadoHoy || 0) + monto;
+  return { estado: 201, demora: 400, datos: { comprobante, operador, numero, monto, saldo: ahorros.saldo } };
+}
+
+module.exports = {
+  hacerRecarga,
+  calcularGmf, validarTransferencia, MONTO_MINIMO, MONTO_MAXIMO,
+  OPERADORES, RECARGA_MINIMA, RECARGA_MAXIMA, RECARGA_CON_CODIGO, LIMITE_DIARIO_RECARGAS, NUMEROS_SANDBOX, validarRecarga,
+};
+
+// ───────────── Reglas nuevas (proyecto Gherkin, dic.) · SOLO AGREGADAS ─────────────
+// Nada de lo de arriba cambia: ningún mensaje, monto ni bug sembrado. Todo lo nuevo vive en la sesión
+// (o en el desafío del código), como recargadoHoy, para que ninguna prueba le cambie el día a otra.
+
+// (a) Bloqueo tras 3 códigos fallidos. Cuenta por desafío: los intentos 1 y 2 siguen diciendo «Código incorrecto».
+const INTENTOS_DEL_CODIGO = 3;
+const MENSAJE_CODIGO_BLOQUEADO = 'Superaste los 3 intentos con el código. Por seguridad lo bloqueamos: inicia sesión de nuevo para recibir uno nuevo';
+
+/** Revisa el código del ingreso. Devuelve null si es correcto, o la respuesta de rechazo (y cuenta el intento fallido). */
+function revisarCodigoDeIngreso(desafio, codigo) {
+  if (desafio.bloqueado) return { estado: 423, datos: { error: MENSAJE_CODIGO_BLOQUEADO } };
+  if (desafio.codigo === String(codigo)) return null;
+  desafio.fallidos = (desafio.fallidos || 0) + 1;
+  if (desafio.fallidos >= INTENTOS_DEL_CODIGO) {
+    desafio.bloqueado = true;
+    return { estado: 423, datos: { error: MENSAJE_CODIGO_BLOQUEADO } };
+  }
+  return { estado: 401, datos: { error: 'Código incorrecto' } };
+}
+
+// El reloj de pruebas: cada sesión tiene el suyo y arranca a las 10:00 a. m. Nunca se lee la hora del computador,
+// así una prueba da lo mismo a las 9 de la mañana que a las 9 de la noche. Se mueve con POST /api/pruebas/reloj.
+const HORA_INICIAL_DEL_RELOJ = 10 * 60;
+const minutosDelReloj = (sesion) => (Number.isInteger(sesion.reloj) ? sesion.reloj : HORA_INICIAL_DEL_RELOJ);
+/** 1230 → «8:30 p. m.» (la hora del día del reloj de pruebas). */
+function horaLegible(minutos) {
+  const delDia = ((minutos % 1440) + 1440) % 1440;
+  const h = Math.floor(delDia / 60);
+  const m = String(delDia % 60).padStart(2, '0');
+  return `${h % 12 === 0 ? 12 : h % 12}:${m} ${h < 12 ? 'a. m.' : 'p. m.'}`;
+}
+/** Pone la hora del día ({ hora: '20:15' }) o hace pasar minutos ({ minutos: 30 }). Devuelve un error o null. */
+function moverReloj(sesion, { hora, minutos } = {}) {
+  const ahora = minutosDelReloj(sesion);
+  if (hora !== undefined) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hora));
+    if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return 'La hora va de 00:00 a 23:59';
+    sesion.reloj = Math.floor(ahora / 1440) * 1440 + Number(m[1]) * 60 + Number(m[2]);
+    return null;
+  }
+  if (!Number.isInteger(minutos) || minutos < 0) return 'Los minutos deben ser un número entero positivo';
+  sesion.reloj = ahora + minutos;
+  return null;
+}
+
+// (b) Tope diario de transferencias: $1.500.000 en total por día (lo que tiene Ahorros al empezar).
+// Ninguna transferencia sola cambia de resultado: el tope solo se alcanza sumando varias. Como el límite
+// de recargas, es «más de»: llegar justo a $1.500.000 pasa.
+const TOPE_DIARIO_TRANSFERENCIAS = 1500000;
+const MENSAJE_TOPE_DIARIO = 'Superaste el tope diario de transferencias ($1.500.000)';
+function transferidoHoy(sesion) {
+  const dia = Math.floor(minutosDelReloj(sesion) / 1440);
+  return sesion.transferido && sesion.transferido.dia === dia ? sesion.transferido.total : 0;
+}
+
+// (c) Beneficiario nuevo: una cuenta inscrita (POST /api/beneficiarios) recibe transferencias 30 minutos después.
+// Las cuentas que no se inscriben siguen como antes (así ninguna prueba de transferencias cambia).
+const ESPERA_BENEFICIARIO_MINUTOS = 30;
+const MENSAJE_BENEFICIARIO_INSCRITO = 'Beneficiario inscrito: podrás transferirle en 30 minutos';
+const MENSAJE_BENEFICIARIO_EN_ESPERA = 'Beneficiario nuevo: podrás transferirle 30 minutos después de inscribirlo';
+function inscribirBeneficiario(sesion, { cuenta } = {}) {
+  if (!/^\d{10}$/.test(String(cuenta ?? ''))) return { estado: 400, datos: { error: 'La cuenta del beneficiario debe tener 10 dígitos' } };
+  if (sesion.cuentas.some((c) => c.numero === String(cuenta))) return { estado: 400, datos: { error: 'No puedes inscribir una cuenta tuya como beneficiario' } };
+  sesion.beneficiarios = sesion.beneficiarios || {};
+  if (sesion.beneficiarios[cuenta] !== undefined) return { estado: 400, datos: { error: 'Esa cuenta ya está inscrita' } };
+  const ahora = minutosDelReloj(sesion);
+  sesion.beneficiarios[cuenta] = ahora;
+  return { estado: 201, datos: { cuenta: String(cuenta), habilitadaDesde: horaLegible(ahora + ESPERA_BENEFICIARIO_MINUTOS), mensaje: MENSAJE_BENEFICIARIO_INSCRITO } };
+}
+
+// (d) Hora de corte: desde las 8:00 p. m. (del reloj de pruebas) la transferencia sale hoy de la cuenta
+// y le llega al destino el siguiente día hábil. No es un rechazo: el comprobante sale con «programada».
+const HORA_DE_CORTE = 20 * 60;
+const MENSAJE_HORA_DE_CORTE = 'Pasó la hora de corte (8:00 p. m.): la transferencia se aplica el siguiente día hábil';
+
+/**
+ * Las reglas nuevas de la transferencia. Se llama DESPUÉS de validarTransferencia (que no cambia):
+ * así cada mensaje de antes sigue saliendo primero. Devuelve el mensaje de error o null.
+ */
+function validarReglasNuevasDeTransferencia(sesion, { destino, monto }) {
+  const inscrita = (sesion.beneficiarios || {})[destino];
+  if (inscrita !== undefined && minutosDelReloj(sesion) - inscrita < ESPERA_BENEFICIARIO_MINUTOS) return MENSAJE_BENEFICIARIO_EN_ESPERA;
+  if (transferidoHoy(sesion) + monto > TOPE_DIARIO_TRANSFERENCIAS) return MENSAJE_TOPE_DIARIO;
+  return null;
+}
+
+/** Suma la transferencia al día y dice si quedó programada. Fuera del corte devuelve {}: la respuesta queda igual que antes. */
+function registrarTransferencia(sesion, monto) {
+  const ahora = minutosDelReloj(sesion);
+  sesion.transferido = { dia: Math.floor(ahora / 1440), total: transferidoHoy(sesion) + monto };
+  return ahora % 1440 >= HORA_DE_CORTE ? { programada: true, mensaje: MENSAJE_HORA_DE_CORTE } : {};
+}
+
+Object.assign(module.exports, {
+  INTENTOS_DEL_CODIGO, MENSAJE_CODIGO_BLOQUEADO, revisarCodigoDeIngreso,
+  HORA_INICIAL_DEL_RELOJ, minutosDelReloj, horaLegible, moverReloj,
+  TOPE_DIARIO_TRANSFERENCIAS, MENSAJE_TOPE_DIARIO, transferidoHoy,
+  ESPERA_BENEFICIARIO_MINUTOS, MENSAJE_BENEFICIARIO_INSCRITO, MENSAJE_BENEFICIARIO_EN_ESPERA, inscribirBeneficiario,
+  HORA_DE_CORTE, MENSAJE_HORA_DE_CORTE, validarReglasNuevasDeTransferencia, registrarTransferencia,
+});
+
+window.ReglasBanco = module.exports; })();
+
+</script>
+<script>
+// Versión en línea: el "servidor" corre dentro de tu navegador. Ningún dato sale de tu equipo.
+//
+// crearApiEstatica(almacen, { esperar }) arma un "servidor" que guarda todo en el almacén que le pasen.
+// El Banco Demo en línea usa el localStorage del navegador (como siempre); el ejecutor de Gherkin le pasa
+// un almacén nuevo en memoria por escenario, así un escenario nunca ve los datos de otro ni los del banco en línea.
+window.crearApiEstatica = (almacen = localStorage, { esperar = (ms) => new Promise((listo) => setTimeout(listo, ms)) } = {}) => {
+  const { calcularGmf, validarTransferencia, validarRecarga, hacerRecarga, RECARGA_CON_CODIGO } = window.ReglasBanco;
+  // Reglas nuevas (proyecto Gherkin): solo agregadas. Ver el final de reglas.js.
+  const { revisarCodigoDeIngreso, validarReglasNuevasDeTransferencia, registrarTransferencia, inscribirBeneficiario, moverReloj, minutosDelReloj, horaLegible } = window.ReglasBanco;
+  const USUARIOS = {
+    ana: { clave: 'Clave123', nombre: 'Ana Pérez' },
+    luis: { clave: 'Clave123', nombre: 'Luis Gómez' },
+    bloqueado: { clave: 'Clave123', nombre: 'Usuario Bloqueado', bloqueado: true },
+  };
+  const PRODUCTOS_V2 = { Ahorros: 'Ahorros', Corriente: 'Ahorros' };
+  const leer = (k, d) => JSON.parse(almacen.getItem('demo:' + k) || JSON.stringify(d));
+  const guardar = (k, v) => almacen.setItem('demo:' + k, JSON.stringify(v));
+  const azar = () => String(Math.floor(100000 + Math.random() * 900000));
+  const r = (estado, datos) => ({ estado, datos });
+
+  return async (ruta, opciones = {}) => {
+    const url = new URL(ruta, location.href);
+    const cuerpo = opciones.body ? JSON.parse(opciones.body) : {};
+    const camino = url.pathname.slice(url.pathname.lastIndexOf('/api/'));
+
+    if (camino === '/api/login') {
+      const { usuario, clave } = cuerpo;
+      if (!usuario || !clave) return r(400, { error: 'Usuario y clave son obligatorios' });
+      const llave = String(usuario).toLowerCase();
+      const datos = USUARIOS[llave];
+      if (!datos || datos.clave !== clave) return r(401, { error: 'Usuario o clave incorrectos' });
+      if (datos.bloqueado && usuario === 'bloqueado') return r(423, { error: 'Tu usuario está bloqueado. Comunícate con la línea de atención' });
+      const idDesafio = azar();
+      const codigo = azar();
+      guardar('desafio:' + idDesafio, { usuario: llave, codigo });
+      guardar('buzon:' + llave, [{ codigo, mensaje: `Banco Demo: tu código de seguridad es ${codigo}` }, ...leer('buzon:' + llave, [])].slice(0, 5));
+      return r(200, { idDesafio });
+    }
+    if (camino === '/api/otp') {
+      const desafio = leer('desafio:' + cuerpo.idDesafio, null);
+      if (!desafio) return r(401, { error: 'Código incorrecto' });
+      // Regla nueva (a): al tercer código fallido, ese código queda bloqueado (los intentos 1 y 2 dicen lo mismo de siempre).
+      const rechazo = revisarCodigoDeIngreso(desafio, cuerpo.codigo);
+      if (rechazo) { guardar('desafio:' + cuerpo.idDesafio, desafio); return r(rechazo.estado, rechazo.datos); }
+      const token = azar();
+      guardar('sesion:' + token, { usuario: desafio.usuario, cuentas: [
+        { numero: '1000000001', tipo: 'Ahorros', saldo: 1500000 },
+        { numero: '1000000002', tipo: 'Corriente', saldo: 250000 },
+      ] });
+      return r(200, { token, nombre: USUARIOS[desafio.usuario].nombre });
+    }
+    if (camino === '/api/buzon') return r(200, leer('buzon:' + url.searchParams.get('usuario'), []));
+
+    const token = almacen.getItem('token');
+    const sesion = leer('sesion:' + token, null);
+    if (!sesion) return r(401, { error: 'Sesión no válida' });
+    if (camino === '/api/cuentas') {
+      await esperar(600);
+      return r(200, sesion.cuentas);
+    }
+    if (camino === '/api/v2/cuentas') {
+      // Migración simulada (S3): los mismos datos con otros nombres de campo.
+      return r(200, { cuentas: sesion.cuentas.map((c) => ({ id: c.numero, producto: PRODUCTOS_V2[c.tipo], saldoDisponible: c.saldo })) });
+    }
+    if (camino === '/api/transferencias') {
+      const { origen, destino, monto } = cuerpo;
+      const cuenta = sesion.cuentas.find((c) => c.numero === origen);
+      if (!cuenta) return r(400, { error: 'La cuenta de origen no existe' });
+      const error = validarTransferencia({ origen, destino, monto, saldo: cuenta.saldo });
+      if (error) return r(400, { error });
+      // Reglas nuevas (b) y (c), DESPUÉS de las de siempre: beneficiario en espera y tope diario.
+      const nueva = validarReglasNuevasDeTransferencia(sesion, { destino: String(destino), monto });
+      if (nueva) return r(400, { error: nueva });
+      const gmf = calcularGmf(monto);
+      cuenta.saldo -= cuenta.tipo === 'Corriente' ? monto : monto + gmf;
+      // Regla nueva (d): pasada la hora de corte agrega «programada» y su mensaje; antes del corte la respuesta es la de siempre.
+      const corte = registrarTransferencia(sesion, monto);
+      guardar('sesion:' + token, sesion);
+      return r(201, { comprobante: azar(), monto, gmf, total: monto + gmf, saldo: cuenta.saldo, ...corte });
+    }
+    if (camino === '/api/beneficiarios') {
+      // Regla nueva (c): inscribir un beneficiario. Se le puede transferir 30 minutos después (del reloj de pruebas).
+      const { estado, datos } = inscribirBeneficiario(sesion, cuerpo);
+      guardar('sesion:' + token, sesion);
+      return r(estado, datos);
+    }
+    if (camino === '/api/pruebas/reloj') {
+      // Ambiente de pruebas: el reloj de la sesión, como el buzón de SMS. { hora: '20:15' } o { minutos: 30 }.
+      const error = moverReloj(sesion, cuerpo);
+      if (error) return r(400, { error });
+      guardar('sesion:' + token, sesion);
+      return r(200, { hora: horaLegible(minutosDelReloj(sesion)) });
+    }
+    if (camino === '/api/recargas' || camino === '/api/recargas/confirmar') {
+      let recarga = cuerpo;
+      if (camino === '/api/recargas') {
+        const error = validarRecarga({ ...recarga, saldo: sesion.cuentas[0].saldo, recargadoHoy: sesion.recargadoHoy || 0 });
+        if (error) return r(400, { error });
+        if (recarga.monto > RECARGA_CON_CODIGO) {
+          const idDesafio = azar();
+          const codigo = azar();
+          guardar('recarga:' + idDesafio, { token, codigo, recarga });
+          guardar('buzon:' + sesion.usuario, [{ codigo, mensaje: `Banco Demo: tu código para la recarga es ${codigo}` }, ...leer('buzon:' + sesion.usuario, [])].slice(0, 5));
+          return r(202, { idDesafio, requiereCodigo: true });
+        }
+      } else {
+        const desafio = leer('recarga:' + cuerpo.idDesafio, null);
+        if (!desafio || desafio.token !== token || desafio.codigo !== String(cuerpo.codigo)) return r(401, { error: 'Código incorrecto' });
+        almacen.removeItem('demo:recarga:' + cuerpo.idDesafio);
+        recarga = desafio.recarga;
+      }
+      const { estado, demora, datos } = hacerRecarga(sesion, recarga, azar());
+      guardar('sesion:' + token, sesion);
+      await esperar(demora);
+      return r(estado, datos);
+    }
+    return r(404, { error: 'No existe' });
+  };
+};
+// (en el ejecutor no se usa el localStorage del navegador: cada escenario tiene su almacén)
+
+</script>
+<script>
+(function () {
+  function guardar(clave, valor) { try { localStorage.setItem(clave, valor); } catch (e) {} }
+  function recuperar(clave) { try { return localStorage.getItem(clave); } catch (e) { return null; } }
+  var DATOS = JSON.parse(document.getElementById('datos-ejecutor').textContent);
+  var R = window.RevisorDeEscenarios, C = window.CatalogoDePasos;
+  var area = document.getElementById('gherkin'), selector = document.getElementById('ejemplo');
+  var salida = document.getElementById('salida'), total = document.getElementById('total'), estado = document.getElementById('estado');
+  var deshacer = document.getElementById('deshacer'), botonEjecutar = document.getElementById('ejecutar');
+  var BORRADOR = 'ejecutor-gherkin:borrador', ELEGIDO = 'ejecutor-gherkin:ejemplo';
+  var ultimoReporte = null, respaldo = null;
+
+  function el(etiqueta, clase, texto) { var n = document.createElement(etiqueta); if (clase) n.className = clase; if (texto !== undefined) n.textContent = texto; return n; }
+  function plural(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
+  function copiar(texto, aviso) {
+    var listo = function () { if (aviso) { aviso.textContent = 'Copiado'; setTimeout(function () { aviso.textContent = ''; }, 2500); } };
+    var aMano = function () {
+      var t = document.createElement('textarea'); t.value = texto; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.left = '-9999px';
+      document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); listo(); } catch (e) { if (aviso) aviso.textContent = 'Selecciónalo y usa Ctrl + C'; }
+      document.body.removeChild(t);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(listo, aMano); else aMano();
+  }
+
+  // ---------- Pestañas ----------
+  var tabs = document.querySelectorAll('[role=tab]');
+  function mostrar(id) {
+    tabs.forEach(function (t) {
+      var activa = t.getAttribute('aria-controls') === id;
+      t.setAttribute('aria-selected', activa ? 'true' : 'false'); t.tabIndex = activa ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !activa;
+    });
+  }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { mostrar(t.getAttribute('aria-controls')); }); });
+
+  // ---------- El editor: un ejemplo o el borrador ----------
+  function cargar(id, mensaje) {
+    respaldo = area.value; area.value = DATOS.ejemplos[id]; guardar(BORRADOR, area.value); guardar(ELEGIDO, id);
+    deshacer.hidden = !respaldo || respaldo === area.value; limpiar();
+    estado.textContent = mensaje || ('Cargado: ' + DATOS.nombres[id] + '. Pulsa «Ejecutar».');
+  }
+  var elegido = recuperar(ELEGIDO), borrador = recuperar(BORRADOR);
+  if (elegido && DATOS.ejemplos[elegido]) selector.value = elegido;
+  if (borrador && borrador.trim()) { area.value = borrador; estado.textContent = 'Tu borrador (se guarda solo en este navegador).'; }
+  else { area.value = DATOS.ejemplos[selector.value]; }
+  selector.addEventListener('change', function () { cargar(selector.value); });
+  area.addEventListener('input', function () { guardar(BORRADOR, area.value); });
+  document.getElementById('volver').addEventListener('click', function () { cargar(selector.value, 'Volvió el ejemplo. Si fue sin querer: «Deshacer».'); });
+  deshacer.addEventListener('click', function () {
+    if (respaldo === null) return;
+    area.value = respaldo; guardar(BORRADOR, respaldo); respaldo = null; deshacer.hidden = true; limpiar(); estado.textContent = 'Volvió tu texto.';
+  });
+  function limpiar() { salida.textContent = ''; total.hidden = true; ultimoReporte = null; botonesReporte(false); }
+  function botonesReporte(si) { document.getElementById('copiar-md').disabled = !si; document.getElementById('descargar-json').disabled = !si; }
+  botonesReporte(false);
+
+  // ---------- Revisar (el revisor de siempre) ----------
+  document.getElementById('revisar').addEventListener('click', function () {
+    var res = R.revisar(area.value), errores = 0, avisos = 0, pruebas = 0;
+    salida.textContent = ''; ultimoReporte = null; botonesReporte(false);
+    if (!res.length) salida.appendChild(el('p', 'escenario h-error', 'No encontré ningún «Escenario:» ni «Esquema del escenario:».'));
+    res.forEach(function (e) {
+      pruebas += e.pruebas;
+      var caja = el('div', 'escenario'); caja.appendChild(el('h4', '', (e.esquema ? 'Esquema' : 'Escenario') + ' (línea ' + e.linea + '): ' + e.titulo + ' · ' + plural(e.pruebas, 'prueba', 'pruebas')));
+      var ul = el('ul', 'hallazgos');
+      e.hallazgos.forEach(function (x) {
+        if (x.nivel === 'error') errores++; if (x.nivel === 'aviso') avisos++;
+        var li = el('li', 'h-' + x.nivel); li.appendChild(el('span', 'nivel', (x.nivel === 'ok' ? '✓ ' : x.nivel === 'aviso' ? '! ' : '✗ ') + x.nivel)); li.appendChild(el('span', 't', x.texto)); ul.appendChild(li);
+      });
+      caja.appendChild(ul); salida.appendChild(caja);
+    });
+    total.hidden = false; total.className = 'resumen ' + (errores ? 'r-error' : avisos ? 'r-aviso' : 'r-ok');
+    total.querySelector('.total').textContent = 'Revisión: ' + plural(errores, 'error', 'errores') + ', ' + plural(avisos, 'aviso', 'avisos') + ' · ' + (pruebas === 1 ? 'sale 1 prueba' : 'salen ' + pruebas + ' pruebas');
+    estado.textContent = errores ? 'El revisor encontró cosas por corregir. Igual puedes ejecutarlo.' : 'Revisado. Ahora «Ejecutar».';
+  });
+
+  // ---------- Ejecutar: cada escenario con su propio banco, en memoria ----------
+  var ICONO = { verde: '✓', rojo: '✗', 'no definido': '?', omitido: '–' };
+  var NOMBRE = { verde: 'verde', rojo: 'rojo', 'no definido': 'no definido', omitido: 'no corrió' };
+  function pintarEscenario(r) {
+    var caja = el('div', 'esc e-' + r.estado);
+    caja.appendChild(el('h4', '', (r.estado === 'verde' ? '✓ ' : r.estado === 'rojo' ? '✗ ' : '… ') + r.titulo));
+    var chips = el('div', 'chips');
+    var lista = [r.estado === 'pendiente' ? 'sin ejecutar' : 'en ' + r.estado, 'línea ' + r.linea];
+    if (r.fila) lista.push('fila ' + r.fila.numero + ' de Ejemplos');
+    (r.etiquetas || []).forEach(function (t) { lista.push(t); });
+    lista.forEach(function (t) { chips.appendChild(el('span', 'chip', t)); });
+    caja.appendChild(chips);
+    if (r.estado === 'pendiente') caja.appendChild(el('p', 'nota', r.mensaje + '.'));
+    var ul = el('ul', 'pasos-ej');
+    r.pasos.forEach(function (p) {
+      var li = el('li', 'p-' + p.estado.replace(' ', '-'));
+      li.appendChild(el('span', 'ic', ICONO[p.estado] || '–'));
+      var d = el('div'); d.appendChild(el('div', 'tx', p.texto));
+      if (p.estado === 'rojo') {
+        var vs = el('div', 'vs');
+        if (p.esperado !== undefined) { vs.appendChild(el('b', '', 'Esperado')); vs.appendChild(el('span', '', String(p.esperado))); vs.appendChild(el('b', '', 'Obtenido')); vs.appendChild(el('span', '', String(p.obtenido))); }
+        else { vs.appendChild(el('b', '', 'Falla')); vs.appendChild(el('span', '', p.mensaje)); }
+        d.appendChild(vs);
+        if (p.esperado !== undefined && p.mensaje) d.appendChild(el('p', 'sug', p.mensaje));
+      }
+      if (p.estado === 'no definido') {
+        d.appendChild(el('p', 'sug', 'Paso no definido: no está en el catálogo de pasos.' + (p.sugerencia ? ' ¿Quisiste decir «' + p.sugerencia + '»? (búscalo en «Catálogo de pasos»)' : '')));
+      }
+      li.title = NOMBRE[p.estado] || '';
+      li.appendChild(d); ul.appendChild(li);
+    });
+    caja.appendChild(ul);
+    salida.appendChild(caja);
+  }
+  function bancoNuevo() {
+    // Un almacén nuevo por escenario: nada se comparte con el Banco Demo en línea ni con otro escenario.
+    var almacen = C.almacenEnMemoria();
+    var api = window.crearApiEstatica(almacen, { esperar: function () { return Promise.resolve(); } });
+    return C.bancoEnLinea(api, almacen);
+  }
+  botonEjecutar.addEventListener('click', function () {
+    var casos = C.casos(area.value);
+    salida.textContent = ''; ultimoReporte = null; botonesReporte(false);
+    if (!casos.length) { total.hidden = true; salida.appendChild(el('p', 'escenario h-error', 'No encontré ningún «Escenario:» ni «Esquema del escenario:» para ejecutar.')); return; }
+    botonEjecutar.disabled = true; total.hidden = false; total.className = 'resumen r-corre';
+    var hechos = 0;
+    total.querySelector('.total').textContent = 'Ejecutando ' + plural(casos.length, 'escenario', 'escenarios') + '…';
+    C.ejecutar(area.value, bancoNuevo, {
+      alTerminar: function (r) { hechos++; pintarEscenario(r); total.querySelector('.total').textContent = 'Ejecutando… ' + hechos + ' de ' + casos.length; },
+    }).then(function (reporte) {
+      ultimoReporte = reporte; botonesReporte(true);
+      total.className = 'resumen ' + (reporte.resumen.rojos ? 'r-error' : reporte.resumen.pendientes ? 'r-aviso' : 'r-ok');
+      total.querySelector('.total').textContent = reporte.resumen.texto;
+      estado.textContent = 'Listo: ' + reporte.resumen.texto + '. Copia el reporte para Trello o Jira.';
+    }, function (e) {
+      total.className = 'resumen r-error'; total.querySelector('.total').textContent = 'El ejecutor se detuvo: ' + e.message;
+    }).then(function () { botonEjecutar.disabled = false; });
+  });
+
+  // ---------- El reporte: Markdown y JSON ----------
+  document.getElementById('copiar-md').addEventListener('click', function () { if (ultimoReporte) copiar(C.aMarkdown(ultimoReporte), document.getElementById('md-ok')); });
+  document.getElementById('descargar-json').addEventListener('click', function () {
+    if (!ultimoReporte) return;
+    var datos = Object.assign({ herramienta: 'Ejecutor de Gherkin · Bootcamp QA', sistema: 'Banco Demo (versión en línea, de práctica)', feature: area.value }, ultimoReporte);
+    var blob = new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'reporte-gherkin-' + ultimoReporte.fecha.slice(0, 16).replace(/[-:T]/g, '') + '.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  // ---------- El catálogo de pasos: verlo e insertar el ejemplo ----------
+  var cat = document.getElementById('catalogo-lista'), TIPOS = ['Dado', 'Cuando', 'Entonces'];
+  var params = document.getElementById('parametros');
+  C.parametros().forEach(function (p) {
+    var tr = el('tr'); tr.appendChild(el('td', '', '{' + p.nombre + '}')); tr.appendChild(el('td', '', p.ayuda)); var td = el('td'); td.appendChild(el('code', '', p.ejemplo)); tr.appendChild(td); params.appendChild(tr);
+  });
+  var pasos = C.listar();
+  document.getElementById('cuantos').textContent = plural(pasos.length, 'paso', 'pasos');
+  TIPOS.forEach(function (tipo) {
+    var grupo = el('div', 'cat-grupo'); grupo.appendChild(el('h3', '', tipo + ' · ' + (tipo === 'Dado' ? 'la precondición' : tipo === 'Cuando' ? 'lo que hace el cliente' : 'el resultado, con su dato')));
+    pasos.filter(function (p) { return p.tipo === tipo; }).forEach(function (p) {
+      var c = el('div', 'paso-cat'); var meta = el('div', 'meta');
+      meta.appendChild(el('span', 'chip tipo-' + tipo.toLowerCase(), tipo)); meta.appendChild(el('span', 'chip', p.grupo)); c.appendChild(meta);
+      var pat = el('p'); pat.style.margin = '4px 0'; pat.appendChild(el('code', 'patron', p.patrones[0])); c.appendChild(pat);
+      if (p.patrones.length > 1) { var otras = el('p', 'nota', 'También: '); p.patrones.slice(1).forEach(function (x, i) { if (i) otras.appendChild(document.createTextNode(' · ')); otras.appendChild(el('code', '', x)); }); c.appendChild(otras); }
+      c.appendChild(el('p', '', p.descripcion));
+      [p.ejemplo].concat(p.ejemplos).forEach(function (ej) {
+        var fila = el('div', 'ej'); fila.appendChild(el('code', '', ej));
+        var b = el('button', '', 'Insertar'); b.type = 'button'; b.setAttribute('aria-label', 'Insertar en el editor: ' + ej);
+        b.addEventListener('click', function () { insertar(ej); });
+        fila.appendChild(b); c.appendChild(fila);
+      });
+      grupo.appendChild(c);
+    });
+    cat.appendChild(grupo);
+  });
+  function insertar(linea) {
+    mostrar('panel-ejecutar');
+    // Va en una línea nueva debajo del cursor (o en la línea vacía donde está), con la sangría de los pasos.
+    var v = area.value, pos = area.selectionStart != null ? area.selectionStart : v.length;
+    var inicio = v.lastIndexOf('\n', pos - 1) + 1, fin = v.indexOf('\n', pos); if (fin < 0) fin = v.length;
+    var actual = v.slice(inicio, fin), sangria = actual.trim() ? actual.match(/^\s*/)[0] : actual;
+    if (/^\s*(@|Escenario|Esquema|Ejemplo|Característica|Caracteristica)/i.test(actual)) sangria += '  ';
+    if (!sangria) sangria = '    ';
+    var cursor;
+    if (actual.trim()) { area.value = v.slice(0, fin) + '\n' + sangria + linea + v.slice(fin); cursor = fin + 1 + sangria.length + linea.length; }
+    else { area.value = v.slice(0, inicio) + sangria + linea + v.slice(fin); cursor = inicio + sangria.length + linea.length; }
+    area.focus(); area.setSelectionRange(cursor, cursor);
+    guardar(BORRADOR, area.value); limpiar(); estado.textContent = 'Insertado: «' + linea + '». Cambia los datos y pulsa «Ejecutar».';
+  }
+})();
+</script>
+</body>
+</html>

@@ -35,10 +35,12 @@ for (const [origen, destino] of [
   // S8 · Data Driven Testing: el revisor con Ejemplos (un borrador por CP) y el reporte que lee negocio.
   ['actividades_S8.html', 'actividades-s8.html'],
   // S9 · Triage (sistema, script o ambiente) con las capturas incrustadas, y la plantilla de las láminas de la S10.
-  ['actividades_S9.html', 'actividades-s9.html'], ['laminas_s10.html', 'laminas-s10.html'],
+  ['actividades_S9.html', 'actividades-s9.html'], ['laminas_s10.html', 'laminas-s10.html'], ['ejecutor_gherkin.html', 'ejecutor-gherkin.html'],
   // Kits para empezar con algo real (voz, móvil, web real, integraciones).
   ['voz.html', 'voz.html'], ['movil.html', 'movil.html'], ['web_real.html', 'web-real.html'], ['integraciones.html', 'integraciones.html'],
   ['cps.html', 'cps.html'],
+  // Proyectos por niveles (council_proyectos): el mapa proyecto × nivel y el reto de Appium en web (sin la solución).
+  ['niveles.html', 'niveles.html'], ['reto_movil.html', 'reto-movil.html'],
 ]) {
   if (fs.existsSync(path.join('laboratorio', origen))) fs.copyFileSync(path.join('laboratorio', origen), path.join(SALIDA, destino));
 }
@@ -56,6 +58,9 @@ fs.cpSync(path.join('banco-demo', 'postman'), path.join(SALIDA, 'postman'), { re
 if (fs.existsSync(path.join('reporte-parabank', 'index.html'))) fs.cpSync('reporte-parabank', path.join(SALIDA, 'reportes', 'parabank'), { recursive: true });
 // S9 · El reporte del triage (los 4 rojos y el flaky, con sus traces), los zips con nombre y las capturas (npm run triage:generar).
 if (fs.existsSync(path.join('reportes', 'triage', 'index.html'))) fs.cpSync(path.join('reportes', 'triage'), path.join(SALIDA, 'reportes', 'triage'), { recursive: true });
+// Proyecto de voz · el agente de cobranza en modo guion (sin servidor) y su colección de Postman. Nunca los hallazgos del instructor.
+if (fs.existsSync(path.join('agente-voz', 'pages', 'index.html'))) fs.copyFileSync(path.join('agente-voz', 'pages', 'index.html'), path.join(SALIDA, 'agente-voz.html'));
+if (fs.existsSync(path.join('agente-voz', 'postman'))) fs.cpSync(path.join('agente-voz', 'postman'), path.join(SALIDA, 'agente-voz', 'postman'), { recursive: true });
 if (fs.existsSync('evidencias.html')) fs.copyFileSync('evidencias.html', path.join(SALIDA, 'evidencias.html'));
 fs.copyFileSync(path.join('banco-demo', 'calculadora.html'), path.join(SALIDA, 'calculadora.html'));
 fs.copyFileSync(path.join('banco-demo', 'portada.html'), path.join(SALIDA, 'index.html'));

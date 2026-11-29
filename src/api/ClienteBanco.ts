@@ -30,6 +30,17 @@ export interface Comprobante {
   total?: number;
   saldo?: number;
   error?: string;
+  /** Regla nueva (hora de corte): desde las 8:00 p. m. del reloj de pruebas la transferencia sale «programada». */
+  programada?: boolean;
+  mensaje?: string;
+}
+
+/** Regla nueva · lo que responde el banco al inscribir un beneficiario (o «error»). */
+export interface Beneficiario {
+  cuenta?: string;
+  habilitadaDesde?: string;
+  mensaje?: string;
+  error?: string;
 }
 
 /**
@@ -122,6 +133,21 @@ export class ClienteBanco {
   /** POST /api/recargas/confirmar con el código que llegó al buzón. */
   async confirmarRecarga(idDesafio: string, codigo: string): Promise<Respuesta<ResultadoRecarga>> {
     const respuesta = await this.request.post('/api/recargas/confirmar', { data: { idDesafio, codigo }, headers: this.encabezados() });
+    return { estado: respuesta.status(), datos: await respuesta.json() };
+  }
+
+  /** Regla nueva · POST /api/beneficiarios: inscribe una cuenta. Se le puede transferir 30 minutos después (del reloj de pruebas). */
+  async inscribirBeneficiario(cuenta: string): Promise<Respuesta<Beneficiario>> {
+    const respuesta = await this.request.post('/api/beneficiarios', { data: { cuenta }, headers: this.encabezados() });
+    return { estado: respuesta.status(), datos: await respuesta.json() };
+  }
+
+  /**
+   * Ambiente de pruebas · POST /api/pruebas/reloj: el reloj de ESTA sesión (arranca a las 10:00 a. m.).
+   * { hora: '20:15' } pone la hora del día; { minutos: 30 } hace pasar el tiempo sin esperar de verdad.
+   */
+  async moverReloj(cambio: { hora?: string; minutos?: number }): Promise<Respuesta<{ hora?: string; error?: string }>> {
+    const respuesta = await this.request.post('/api/pruebas/reloj', { data: cambio, headers: this.encabezados() });
     return { estado: respuesta.status(), datos: await respuesta.json() };
   }
 

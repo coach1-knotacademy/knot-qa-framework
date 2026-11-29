@@ -157,7 +157,7 @@ Salas **aleatorias**. **Pega en el chat** quien va primero en orden alfabético;
 
 **Una falla provocada en tu CP y clasificada**: cambia una fila de tu tabla de la S8 (un esperado, un dato) o rompe algo a propósito, mira el rojo y di su caja con su evidencia. Arma tu **lámina de la falla** con la plantilla. Pega en el chat principal: «Mi CP · falla: ___ · caja: ___ · evidencia: ___».
 
-Si vas por la vía de especificador, ya tienes tu prueba hecha: cambia una fila de tus Ejemplos y predice el rojo antes de correrlo.
+Si vas por la vía de especificador, tu escenario ya corre en el ejecutor de Gherkin: cambia una fila de tus Ejemplos, predice el rojo y después ejecútalo.
 
 ## Fuentes
 

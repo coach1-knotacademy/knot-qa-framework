@@ -9,6 +9,10 @@
  *
  * Devuelve, por escenario:
  *   { titulo, linea, id, esquema, columnas, filas, pruebas, pasos, hallazgos: [{ nivel: 'ok'|'aviso'|'error', texto }] }
+ *
+ * leer(texto) entrega lo que el revisor leyó, sin revisarlo: los escenarios con sus etiquetas, sus pasos
+ * ({ tipo, texto, linea }) y sus tablas «Ejemplos». Lo usa el ejecutor de Gherkin (laboratorio/catalogo-pasos.js),
+ * así el revisor y el ejecutor leen el mismo .feature de la misma manera.
  */
 (function (raiz) {
   const PALABRAS = /^\s*(Dado|Dada|Dados|Dadas|Cuando|Entonces|Y|E|Pero)\b/i;
@@ -27,7 +31,7 @@
   const marcadores = (texto) => Array.from(String(texto).matchAll(MARCADOR)).map((m) => m[1]).filter((m) => !HTML.test(m));
   const celdas = (linea) => linea.replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map((c) => c.trim());
 
-  function revisar(texto) {
+  function leer(texto) {
     const lineas = String(texto || '').split(/\r?\n/);
     const escenarios = [];
     let etiquetas = [];
@@ -67,7 +71,11 @@
         actual.pasos.push({ tipo: p[1].toLowerCase(), texto: linea, linea: i + 1 });
       }
     });
-    return escenarios.map(evaluar);
+    return escenarios;
+  }
+
+  function revisar(texto) {
+    return leer(texto).map(evaluar);
   }
 
   function evaluar(e) {
@@ -174,7 +182,7 @@
     return cabeza + '\n' + String(texto || '').trim();
   }
 
-  const api = { revisar, paraElChat };
+  const api = { revisar, paraElChat, leer };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.RevisorDeEscenarios = api;
 })(typeof window !== 'undefined' ? window : globalThis);

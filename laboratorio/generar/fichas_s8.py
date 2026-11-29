@@ -186,19 +186,20 @@ CP_106_NOTA = 'El CP-106 (el operador no responde, BUG-04) no va en el DDT: es u
 
 # ─────────────────────────── 7:07 · Tu proyecto (20 min fijos, en la sala principal) ───────────────────────────
 PROYECTO_S8 = ('Tu CP como **Esquema del escenario** con **3 filas que pasan por los mismos pasos** (incluye el borde: el último valor que todavía da ese resultado). '
-               'Pásalo por el revisor y pega en el chat principal: «Mi CP · 3 filas · 0 errores».')
+               'Pásalo por el revisor y pega en el chat principal: «Mi CP · 3 filas · 0 errores». '
+               '**Antes, 2 minutos:** elige tu proyecto y tu nivel en la página de niveles (`niveles.html`) y pega tu línea en el chat.')
 PROYECTO_ESPECIFICADOR = 'Si vas por la vía de especificador, **aquí entregas tu Gherkin**: lo que llegue después ya no entra.'
 
 # La vía nueva del proyecto (decidida el 26 nov, council S8)
 VIA_ESPECIFICADOR = {
   'id': 'D', 'nombre': 'Especificador', 'verbo': 'Especificar', 'color': 'lav',
   'para': 'Quien quiere llevarse lo que hace un analista de QA en un equipo real: escribir el caso para que otro lo automatice sin preguntar.',
-  'que': 'Tú escribes el escenario, la tabla de Ejemplos y el esperado; el instructor escribe el código, con ayuda de una IA, **reutilizando los pasos y las tareas que ya existen** (como máximo un paso nuevo). Tú aceptas el código: lo lees junto al escenario y en la S9 provocas y clasificas una falla en tu prueba.',
+  'que': 'Tú escribes el escenario, la tabla de Ejemplos y el esperado, y lo **ejecutas tú en el ejecutor de Gherkin** (`ejecutor-gherkin.html`): el código vive del lado del curso, en un catálogo de pasos. Si tu caso necesita un paso que no está, el instructor lo agrega (como máximo uno). Tú aceptas el resultado: lees el reporte y en la S9 provocas y clasificas una falla en tu escenario.',
   'limites': ['1 CP por persona o por equipo, sobre un gemelo público (Banco Demo o un kit).',
               'El Gherkin se entrega en el bloque del proyecto de la S8, en clase.',
               'La medida de calidad: si el instructor tuvo que preguntar algo, el Gherkin no estaba listo.'],
   'defensa': 'En la S10 cambias una fila de Ejemplos y predices qué se pone rojo, y dices qué capa ejecuta cada paso.',
-  'creditos': 'Escenarios, datos y aceptación: [tu nombre] · Código: instructor, con ayuda de IA',
+  'creditos': 'Escenarios, datos y aceptación: [tu nombre] · Código de los pasos: el catálogo del curso (y el instructor, si agregó uno)',
   'ejemplos': ['Los montos de recarga del CP-104 con su borde.', 'Las frases obligatorias de una llamada del kit de voz, como tabla.'],
 }
 

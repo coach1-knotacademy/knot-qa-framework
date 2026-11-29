@@ -43,6 +43,11 @@ const conSistemaReal = process.env.SISTEMA_REAL === '1' && !process.env.CI;
 if (pedidos.includes('triage')) process.env.KNOT_TRIAGE = '1';
 const conTriage = process.env.KNOT_TRIAGE === '1';
 
+// Proyecto · El ejecutor de Gherkin: corre los .feature con el catálogo de pasos (laboratorio/catalogo-pasos.js).
+// Solo corre si se pide (npm.cmd run gherkin): la corrida por defecto y la de CI no cambian.
+if (pedidos.includes('gherkin')) process.env.KNOT_GHERKIN = '1';
+const conGherkin = process.env.KNOT_GHERKIN === '1';
+
 // Estos proyectos no usan el Banco Demo: si solo corres esos, no se inicia.
 const SIN_BANCO_DEMO = ['unidad', 'retos-s05', 'retos-s06', 'parabank', 'toolshop', 'sistema-real', 'voz'];
 const soloUnidad = pedidos.length > 0 && pedidos.every((p) => SIN_BANCO_DEMO.includes(p));
@@ -138,6 +143,15 @@ export default defineConfig({
           testDir: 'tests/triage-s09',
           retries: 0,
           use: { ...conNavegador, screenshot: 'on' as const, trace: 'on' as const },
+        }]
+      : []),
+    // Proyecto · El ejecutor de Gherkin por API: un test() por escenario o fila de Ejemplos, un test.step por paso.
+    // FEATURES='ruta1,ruta2' elige otros .feature (por defecto, los de especificaciones/).
+    ...(conGherkin
+      ? [{
+          name: 'gherkin',
+          testDir: 'tests/gherkin',
+          use: { baseURL: entorno.urlBase },
         }]
       : []),
     // Kit «web real» · El sistema REAL (formulario público de recarga por PSE). Solo el instructor, solo con SISTEMA_REAL=1.

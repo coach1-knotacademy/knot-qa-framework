@@ -65,7 +65,7 @@ def lamina(i, titulo, guia, editable=True, ejemplo=None):
         t = f'<h2 class="l-titulo" contenteditable="plaintext-only" data-campo="titulo" data-ph="{e(nombre)}" aria-label="Título de la lámina {i}" spellcheck="true">{e(nombre)}</h2>'
         x = f'<div class="l-texto" contenteditable="plaintext-only" data-campo="texto" data-ph="{e(sin_marcas(guia))}" aria-label="Texto de la lámina {i}: {e(sin_marcas(guia))}" spellcheck="true"></div>'
         img = '<figure class="l-img" hidden><img alt="" data-impeccable-ignore="broken-image"></figure>'
-        cred = (f'<p class="l-cred" contenteditable="plaintext-only" data-campo="creditos" data-ph="Solo vía de especificador: Escenarios, datos y aceptación: ___ · Código: instructor, con ayuda de IA" aria-label="Línea de créditos (solo vía de especificador)"></p>'
+        cred = (f'<p class="l-cred" contenteditable="plaintext-only" data-campo="creditos" data-ph="Solo vía de especificador: Escenarios, datos y aceptación: ___ · Código de los pasos: el catálogo del curso (y el instructor, si agregó uno)" aria-label="Línea de créditos (solo vía de especificador)"></p>'
                 if i == 1 else '')
         extra = (mapa('m') + '<p class="l-pie" contenteditable="plaintext-only" data-campo="pie" data-ph="Mi pieza: ___ (haz clic en tu capa)" aria-label="Qué es tu pieza"></p>') if i == 2 else ''
     else:
