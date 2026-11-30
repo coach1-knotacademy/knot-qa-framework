@@ -49,6 +49,15 @@ npm.cmd test            # terminal 2
 Correr un solo caso: `npm.cmd test -- --mochaOpts.grep "CP-402"`.
 Grabar una demo que se pueda seguir con los ojos (pausa de 1,2 s después de cada paso): `$env:PASO_LENTO = '1200'; npm.cmd test`.
 
+### Preguntas frecuentes al correrlo
+
+| Lo que sale | Qué hacer |
+|---|---|
+| `Neither ANDROID_HOME nor ANDROID_SDK_ROOT environment variable was exported` | Lo dice **Appium**, no la prueba: la terminal 1 se abrió antes de crear `ANDROID_HOME` (guía de Windows, paso 2). Cierra esa terminal, ábrela de nuevo y vuelve a correr `npm.cmd run appium`. `npm.cmd run doctor` debe decir `0 required fixes needed`. |
+| `Appium no responde en http://127.0.0.1:4723/status` | Falta la terminal 1 con `npm.cmd run appium`, abierta y sin cerrar. |
+| `No se pudo bajar la app` | El proxy bloqueó GitHub. Plan B: abre en el navegador la URL que imprime el mensaje y guarda el APK en `movil/apps/` con el mismo nombre. |
+| `Could not find a connected Android device in 20000ms` | El emulador no está encendido (o no terminó de arrancar). `adb devices` debe mostrar `emulator-5554  device`. |
+
 ## Qué hay en cada carpeta
 
 ```

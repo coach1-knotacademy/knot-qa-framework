@@ -10,8 +10,12 @@ import { defineConfig, devices } from '@playwright/test';
  * Puertos: 4311 (servidor de pruebas), 4313 (con código de clase y topes bajos), 4312 (modo IA). Nunca 4000 ni 8777.
  */
 const pedidos = process.argv.flatMap((a, i, todos) => (a.startsWith('--project=') ? [a.slice(10)] : a === '--project' ? [todos[i + 1]] : []));
-const conIA = pedidos.includes('ia');
-const soloIA = pedidos.length > 0 && pedidos.every((p) => p === 'ia');
+// Los procesos de Playwright que corren las pruebas no ven la línea de comandos: la marca queda en el entorno,
+// que sí heredan (el mismo patrón de KNOT_TRIAGE en la raíz). Sin esto: «Project "ia" not found in the worker process».
+if (pedidos.includes('ia')) process.env.VOZ_PROYECTO_IA = '1';
+if (pedidos.length > 0 && pedidos.every((p) => p === 'ia')) process.env.VOZ_SOLO_IA = '1';
+const conIA = process.env.VOZ_PROYECTO_IA === '1';
+const soloIA = process.env.VOZ_SOLO_IA === '1';
 
 export const PUERTO = 4311;
 export const PUERTO_SEGURIDAD = 4313;

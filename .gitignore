@@ -24,3 +24,6 @@ plantilla/test-results/
 plantilla/playwright-report/
 # Kit de voz · la frase de la demo en vivo (npm run voz:generar -- --frase "...") no se sube.
 voz/demo/
+
+# Local Netlify folder
+.netlify

@@ -8,12 +8,16 @@
 //   - Si TI te da el proxy:   $env:HTTPS_PROXY = 'http://proxy.empresa:8080'   (y se usa aquí)
 //   - Si el proxy inspecciona SSL: $env:NODE_EXTRA_CA_CERTS = 'C:\ruta\certificado-de-ti.pem'
 //   - Si nada funciona: baja el APK desde el navegador (URL de abajo) y déjalo en movil/apps/ con el mismo nombre.
-const fs = require('fs');
-const path = require('path');
-const https = require('https');
-const http = require('http');
-const crypto = require('crypto');
-const tls = require('tls');
+// El kit es un módulo ES ("type": "module" en package.json): por eso import y no require.
+import fs from 'node:fs';
+import path from 'node:path';
+import https from 'node:https';
+import http from 'node:http';
+import crypto from 'node:crypto';
+import tls from 'node:tls';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Versión FIJA: si la app cambia, las pruebas no se rompen por sorpresa. Para cambiarla, se cambian las dos líneas.
 const VERSION = '2.3.0';
