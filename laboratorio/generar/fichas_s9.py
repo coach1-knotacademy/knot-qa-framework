@@ -4,7 +4,8 @@ La usan:
   - laboratorio/generar/generar_actividades_s9.py  → actividades_S9.html, plantilla de láminas y docs/triage.md
   - laboratorio/generar/generar_proyecto.py        → la guía de estudio (S9)
   - ../sesion_09/generar_deck_S9.py                → el deck del instructor
-Decisiones en ../../../sesion_09/council_S9.md (veredicto). Salas ALEATORIAS y sin capitán (decisión del instructor, 26 nov).
+Decisiones en ../../../sesion_09/council_S9.md y council_S9_v2.md (1 dic, después de la S8: salas POR REGLA con los grupos
+del proyecto, cada sala arranca de un ejemplo del ejecutor y clasifica SUS rojos; los 4 rojos preconstruidos quedan de repaso).
 
 Marcado mínimo: `código`, **negrita** y *cursiva*. a_html() lo pasa a HTML; en Markdown queda tal cual.
 """
@@ -16,11 +17,12 @@ ACTIVIDADES = PAGES + 'actividades-s9.html'
 LAMINAS = PAGES + 'laminas-s10.html'
 REPORTE_TRIAGE = PAGES + 'reportes/triage/index.html'
 
-TEMA = 'Errores, registro y CI: ¿rojo del sistema, del script o del ambiente?'
-OBJETIVO = 'Ante un rojo, decir en qué caja va (sistema, script o ambiente) y con qué evidencia (el trace, la consola o la regla del negocio).'
+TEMA = 'Tus casos, tus rojos: diseñar, ejecutar y clasificar (sistema, script o ambiente)'
+OBJETIVO = ('En grupo, diseñar 5 casos de una regla del banco, ejecutarlos y decir de cada rojo en qué caja va '
+            '(sistema, script o ambiente) con su evidencia: el esperado contra el obtenido.')
 IDEA_FUERZA = 'Un rojo no es un bug hasta que sabes de quién es.'
-FRASE_GANCHO = ('Daily del martes: «en desarrollo pasa y en QA no». El dev dice ambiente, infra dice script y QA dice bug. '
-                'Hoy salen sabiendo quién tiene razón y con qué evidencia.')
+FRASE_GANCHO = ('Un equipo trajo su caso real: «Transferencia exitosa con firma por coordenada: monto $500.000, coordenada A4». '
+                'Antes de correrlo, una pregunta: ¿quién elige la coordenada, el tester o el banco?')
 FRASE_REGLA = 'Antes de abrir un bug, díganme la caja y la línea que lo prueba.'
 FRASE_FLAKY = 'Un reintento que pasa no es un verde: es un aviso de *flaky*. Pregunten siempre cuántas pasaron al segundo intento.'
 FRASE_ENSAYO = 'Este ensayo no se califica: es la última vez que alguien les puede decir qué falta, a tiempo para arreglarlo aquí, hoy.'
@@ -28,10 +30,11 @@ FRASE_CIERRE = ('Un rojo no es un bug hasta que sabes de quién es. Y una prueba
                 'El jueves 10, cuéntenla.')
 FRASE_CHAT = 'Lo que no está en el chat principal no pasó.'
 
-# ─────────────────────────── 6:00 · La línea de llegada (autodiagnóstico) ───────────────────────────
-LLEGADA = ('En el chat, una línea: **confirmo: individual o en equipo con ___ · del criterio de listo me falta: ___** '
-           '(los números del 1 al 7 del kit de proyecto).')
-LLEGADA_EJEMPLO = 'confirmo: en equipo con ___ · del criterio de listo me falta: 5, 6'
+# ─────────────────────────── 6:00 · La línea de llegada (los grupos) ───────────────────────────
+REGLAS_SALA = '1 recargas · 2 transferencias · 3 ingreso · 4 firma con tarjeta'
+LLEGADA = (f'En el chat, una línea: **grupo: ___ · sala: ___** ({REGLAS_SALA}). '
+           'Si no tienes grupo, escribe «sin grupo»: a las 6:08 el instructor te asigna una sala.')
+LLEGADA_EJEMPLO = 'grupo: con ___ y ___ · sala: 4'
 
 # ─────────────────────────── 6:15 · La ficha de las tres cajas ───────────────────────────
 FICHA = {
@@ -45,18 +48,18 @@ FICHA = {
   'ia': '«Este es el mensaje de error y el último paso del trace de una prueba de Playwright: ___. ¿En qué caja va (sistema, script o ambiente)? Dame la línea exacta que lo prueba y qué evidencia falta para estar seguro. No inventes lo que no está en el texto.»',
 }
 CAJAS = [
-  ('Sistema', 'El esperado sale de la **regla del negocio** y el sistema no la cumple.', 'Esperado contra obtenido de una regla: `Expected: 1500000 · Received: 1480000`.', 'Ticket a desarrollo, con la regla y el ID del caso.'),
-  ('Script', 'La **prueba** está mal: el localizador, el `await`, el dato o el esperado mal escrito.', 'El localizador no aparece: `waiting for locator(...)` hasta `Test timeout of 30000ms exceeded`, y en la captura el elemento sí está, en otro lugar de la pantalla.', 'Lo arregla QA: es su código.'),
-  ('Ambiente', 'Lo que la prueba **necesita** no está: una clave, un servicio, la red o el tiempo de respuesta.', 'Falta una clave, `401`, conexión rechazada, o en la red del trace una petición sin respuesta (pendiente o cancelada).', 'Ticket a infraestructura o al dueño del servicio, con la hora y la petición.'),
+  ('Sistema', 'El esperado sale de la **regla del negocio** y el sistema no la cumple.', 'Esperado contra obtenido de una regla: en el ejecutor, «Esperado: $1.500.000 · Obtenido: $1.480.000» (CP-106, BUG-04).', 'Ticket a desarrollo, con la regla y el ID del caso.'),
+  ('Script', 'La **prueba** está mal: el dato, el esperado mal copiado, un paso que no existe o el localizador.', 'En el ejecutor: «Esperado: Superaste el límite diario de recargas · Obtenido: … ($200.000)», o «Paso no definido». En código: `waiting for locator(...)` hasta `Test timeout of 30000ms exceeded`.', 'Lo arregla QA: es su caso o su código.'),
+  ('Ambiente', 'Lo que la prueba **necesita** no está: una clave, un servicio, la red o el tiempo de respuesta.', 'La página no carga, un `401` porque falta el código de clase o una clave, o una petición sin respuesta.', 'Ticket a infraestructura o al dueño del servicio, con la hora y la petición.'),
 ]
 
-# ¿En qué caja va? (a la vez, por el mensaje de error; correctas mezcladas: b, c, a)
+# ¿En qué caja va? (a la vez, por el mensaje del rojo; correctas mezcladas: c, b, a)
 EN_QUE_CAJA = [
-  ("`Error: Falta CLAVE_BANCO para el ambiente qa. Defínela en la terminal` — y no corrió ninguna prueba", ['sistema', 'ambiente', 'script'], 'b',
-   'Falló al cargar la configuración, en el segundo cero: no hay trace. Lo que falta es del ambiente. Fallar de inmediato (S6) es lo correcto.'),
-  ("`waiting for locator('xpath=/html/body/main/form[1]/select')` … `Test timeout of 30000ms exceeded`, y en la captura la lista «Operador» está ahí, en otro contenedor", ['sistema', 'ambiente', 'script'], 'c',
-   'La lista está, en otro lugar: el XPath dependía de cómo estaba armada la pantalla. El localizador es de la prueba: script. Con `getByLabel(\'Operador\')` no se habría roto.'),
-  ('`Expected: 1500000 · Received: 1480000` en el saldo, después de un operador que no responde', ['sistema', 'script', 'ambiente'], 'a',
+  ('Transfirió $100.000 desde Ahorros y el ejecutor dice `Esperado: $1.400.000 · Obtenido: $1.399.600`', ['sistema', 'ambiente', 'script'], 'c',
+   'La regla cobra el 4x1000: $100.000 descuentan $100.400. El banco cumplió la regla; el caso la olvidó. Es de la prueba: script.'),
+  ('La demo de voz responde `401 · Falta o no coincide el código de clase (cabecera X-Codigo-Clase)`', ['sistema', 'ambiente', 'script'], 'b',
+   'La prueba no cambió y el sistema no falló: falta una credencial del ambiente. Pasó en la S8.'),
+  ('CP-106: `Esperado: $1.500.000 · Obtenido: $1.480.000` en el saldo, después de un operador que no responde', ['sistema', 'script', 'ambiente'], 'a',
    'La regla dice que el cliente no pierde la plata. El sistema no la cumple: BUG-04, sistema.'),
 ]
 
@@ -79,17 +82,68 @@ ROJOS = [
    'evidencia': 'En la **red** del trace, la petición de saldos (`GET cuentas`) no tiene respuesta: sale cancelada, sin duración ni tamaño, y el `expect` venció a los 5 s. El servicio no respondió a tiempo. El localizador `#saldo` sí se encontró (el call log dice «14 × locator resolved»): no es del script. Con `--retries=1` y la demora solo en el primer intento, el reporte dice **1 flaky**.',
    'aprende': 'Ni `test.slow()` (triplica el *timeout* de la prueba, no el del `expect`) ni subir el *timeout* lo arreglan: es un ticket al ambiente, con la hora y la petición.'},
 ]
-SALAS = [('Sala 1', [1, 4]), ('Sala 2', [2, 3]), ('Sala 3', [3, 4]), ('Sala 4', [1, 2])]
-SALAS_NOTA = 'Cada rojo lo ven dos salas: si no coinciden en la caja, ese es el debate de la vuelta.'
-LINEA_SALA = 'Sala X · rojo N · caja: ___ · evidencia: ___ (la línea del trace, de la consola o la regla)'
-ROLES_SALA = ('Salas **aleatorias**. **Pega en el chat** quien va primero en orden alfabético; **cuida el reloj** el segundo. '
-              'Si a los 60 segundos nadie pegó, pega el siguiente.')
-ANUNCIO_8 = 'Minuto 8: peguen en el chat de la sala el primer rojo con su caja y su evidencia (la línea de la página).'
-ANUNCIO_12 = 'Minuto 12: faltan 3 minutos. Peguen el segundo rojo. Al volver, la misma persona pega los dos en el chat principal.'
-CRITERIO_SALA = '**Terminaron cuando los dos rojos tienen caja y evidencia** en el chat de la sala, con la línea pegable.'
+# ─────────────────────────── 6:18 · Las salas, POR REGLA (con los grupos del proyecto) ───────────────────────────
+# Cada sala arranca de su ejemplo en el ejecutor (laboratorio/generar/s09_salas/): la fila 1 sale verde y hay UN rojo sembrado.
+# En las salas 1 a 3 hay además un bug sembrado del Banco Demo para encontrar (la clave: sesion_09/soluciones_privadas/).
+SALAS = [
+  {'n': 1, 'nombre': 'Recargas', 'ejemplo': 's9-sala1', 'cps': 'CP-140 y CP-141', 'rojo': 'CP-141',
+   'regla': 'Mínimo $1.000 y máximo $100.000 · más de $50.000 pide código · límite diario $200.000 (es «más de»).',
+   'reto': 'Hay un bug sembrado en esta regla. Pista: el celular de prueba 3000000504.'},
+  {'n': 2, 'nombre': 'Transferencias y saldo', 'ejemplo': 's9-sala2', 'cps': 'CP-150 a CP-152', 'rojo': 'CP-151',
+   'regla': 'Mínimo $1.000 · el 4x1000 se cobra desde Ahorros o desde Corriente · saldo insuficiente · tope diario $1.500.000.',
+   'reto': 'Hay bugs sembrados en esta regla. Pista: el límite exacto y la otra cuenta.'},
+  {'n': 3, 'nombre': 'Ingreso y código de seguridad', 'ejemplo': 's9-sala3', 'cps': 'CP-160 y CP-161', 'rojo': 'CP-161',
+   'regla': 'Código por SMS · al tercer código equivocado se bloquea · un usuario bloqueado no entra, lo escriba como lo escriba.',
+   'reto': 'Hay un bug sembrado en esta regla. Pista: «lo escriba como lo escriba».'},
+  {'n': 4, 'nombre': 'Firma con tarjeta de coordenadas', 'ejemplo': 's9-sala4', 'cps': 'CP-170 y CP-171', 'rojo': 'CP-171',
+   'regla': 'Más de $200.000 pide una coordenada que elige el banco · valor de 3 dígitos · al tercer valor equivocado se bloquea.',
+   'reto': 'Con la tarjeta bloqueada, ¿debería pasar una transferencia de $100.000? ¿Regla o bug? Escriban el caso y defiéndanlo.'},
+]
+SALAS_NOTA = ('Cada sala arranca de **su ejemplo en el ejecutor**: la fila 1 sale verde y hay **un rojo sembrado** para calentar. '
+              'Lo que cuenta son **sus** filas: cada persona escribe al menos una (es su CP), una técnica por fila, y el reto de la regla.')
+LINEA_SALA = 'Sala X · ___ escenarios, ___ en verde, ___ en rojo · un rojo de nuestras filas: CP-___ · caja: ___ · evidencia: ___ (el esperado contra el obtenido)'
+ROLES_SALA = ('Salas **por regla**, de **5 personas como máximo**: cada grupo entra entero a la sala de su regla, y quien va solo completa una sala. '
+              '**Corre el ejecutor y comparte pantalla** quien va primero en orden alfabético; **pega en el chat** el segundo; **cuida el reloj** el tercero.')
+ANUNCIO_1 = 'Minuto 12: el arranque ya está corrido y el rojo sembrado, clasificado. Si no, peguen el arranque tal cual y córranlo ya.'
+ANUNCIO_2 = 'Minuto 27: peguen en el chat de la sala la línea con su resumen y un rojo DE SUS FILAS, clasificado. A las 6:56, la misma persona la pega en el chat principal.'
+CRITERIO_SALA = ('**Terminaron cuando** cada persona escribió al menos **una fila suya** (con su técnica), lo ejecutaron, '
+                 'probaron el reto de su regla y la línea con **un rojo de sus propias filas**, clasificado, está en el chat principal. '
+                 'El rojo sembrado no cuenta: es el calentamiento.')
 
-# El mírame (6:25, corte duro en el minuto 10)
+# La tarjeta de trampas: los debates de la S8, para revisarlos DENTRO de la sala, antes de ejecutar.
+TRAMPAS = [
+  ('El esperado escrito de memoria', '«Esperado: Superaste el límite diario de recargas» · «Obtenido: … ($200.000)»', 'Se copia de la regla, letra por letra, con los paréntesis.'),
+  ('Una fila de otra regla en el Esquema', '$1.000 en «recarga rechazada»: sale comprobante, no mensaje', 'Va en otro Esquema: mismos pasos, otro dato, el mismo tipo de Entonces.'),
+  ('«Ve el mensaje» cuando la operación pasa', '«Obtenido: (sin mensaje: el banco aceptó la transferencia…)»', 'Lo que pasa se comprueba con «ve el comprobante «Transferencia exitosa»».'),
+  ('El límite «más de»', '¿Ya recargó $180.000 y recarga $20.000 supera el límite?', 'No: llegar justo pasa. El par es $20.000 (pasa) y $20.001 (rechaza).'),
+  ('El saldo sin valor', '«y el saldo no cambia»', 'Con su valor: «Y su saldo de Ahorros sigue en $1.500.000».'),
+  ('El título repetido', 'Tres filas con el mismo título en el reporte', 'El dato va en el título: «…: <monto> (<tecnica>)».'),
+  ('Un dato que elige el sistema', '«firma con la coordenada A4»', 'Lo que elige el banco no va en la tabla: el paso lo lee («firma con la coordenada que le pidió el banco»).'),
+]
+# Las técnicas, una por fila (la columna «tecnica» del Esquema)
+TECNICAS = [
+  ('límite − 1', 'el valor justo antes del borde: $999 si el mínimo es $1.000'),
+  ('límite', 'el borde exacto: $1.000, o $200.000 cuando la regla es «más de»'),
+  ('límite + 1', 'el primero del otro lado: $100.001, $200.001'),
+  ('partición inválida', 'un representante de lo que no se acepta: $150.000, letras, un celular de 6 dígitos'),
+  ('reglas cruzadas', 'dos reglas a la vez: ¿cuál mensaje gana? (saldo bajo y monto alto, tope y firma)'),
+]
+# Example Mapping (el mírame de las 6:11 lo hace en vivo con la firma)
+MAPEO = {
+  'regla': 'Más de $200.000 pide una coordenada de la tarjeta, que elige el banco.',
+  'ejemplos': ['$200.000 → no pide coordenada', '$200.001 → pide coordenada', 'el valor correcto → pasa y descuenta $500.000 + 4x1000',
+               'el valor de otra coordenada → «Coordenada incorrecta»', '3 valores equivocados → la tarjeta se bloquea'],
+  'preguntas': ['Con la tarjeta bloqueada, ¿pasa una transferencia de $100.000?', 'Un valor con letras, ¿cuenta como intento?'],
+}
+
+# El mírame (6:11, 7 minutos): el borrador reescrito y un rojo de cada caja, todo en el ejecutor.
 MIRAME = [
+  ('El primer borrador', 'Ejecutor → «Sala 4 · Firma con tarjeta» → Ejecutar', 'El CP-171 sale rojo: «Paso no definido». La coordenada A4 la puso el tester, y la elige el banco.'),
+  ('Reescrito', '«Y firma con la coordenada que le pidió el banco» → Ejecutar', 'Verde: el comprobante dice «Total debitado: $502.000» y Ahorros queda en $998.000.'),
+  ('Un rojo de cada caja', 'CP-141 (Sala 1) · CP-106 (ejemplo «S7») · la demo de voz sin código de clase', 'Script: el esperado mal copiado · sistema: BUG-04 · ambiente: el 401.'),
+]
+# El repaso (no se hace en clase): los 4 rojos preconstruidos con su trace y el flaky
+REPASO = [
   ('Rojo 2 con su trace', '`npx.cmd playwright test --project=triage -g "rojo 2"` (tarda unos 30 s) y abrir el trace', 'El XPath que espera y la captura donde la lista «Operador» está en otro contenedor.'),
   ('Rojo 4 con su trace', '`npx.cmd playwright test --project=triage -g "rojo 4"`', 'La pestaña de red: la petición de saldos sin respuesta cuando vence el `expect`.'),
   ('El flaky', '`npx.cmd playwright test --project=triage -g "flaky" --retries=1`', 'El reporte dice «1 flaky»: falló la primera vez y pasó al reintentar. En el repo, `retries` es 0: aquí se muestra a propósito.'),
@@ -114,18 +168,19 @@ SIN_INSTALAR = [
   'Extra: el zip de cada trace en **trace.playwright.dev** (se abre en tu navegador; puede estar bloqueado en tu equipo).',
 ]
 
-# ─────────────────────────── 7:07 · Tu proyecto (20 min fijos, en la sala principal) ───────────────────────────
-PROYECTO_S9 = ('**Una falla provocada en tu CP y clasificada**: cambia una fila de tu tabla de la S8 (un esperado, un dato) o rompe algo a propósito, '
-               'mira el rojo y di su caja con su evidencia. Arma tu **lámina de la falla** con la plantilla. '
+# ─────────────────────────── 7:12 · Su rojo y su lámina (18 min, en las mismas salas) ───────────────────────────
+PROYECTO_S9 = ('**Su rojo, clasificado y en su lámina**: tomen el rojo más interesante de su sala (el bug sembrado, si lo encontraron), '
+               'digan su caja con su evidencia y armen la **lámina 4** con la plantilla. '
                'Pega en el chat principal: «Mi CP · falla: ___ · caja: ___ · evidencia: ___».')
-PROYECTO_ESPECIFICADOR = 'Si vas por la vía de especificador, tu escenario ya corre en el ejecutor de Gherkin: cambia una fila de tus Ejemplos, predice el rojo y después ejecútalo.'
+PROYECTO_ESPECIFICADOR = ('Si tu proyecto es otro (la voz, el móvil o tu propio caso): lleva su escenario al ejecutor o al revisor, '
+                          'provoca un rojo cambiando una fila y clasifícalo igual.')
 
 # ─────────────────────────── 7:27 · El modelo del instructor (3 min, cronometrado) y el ensayo ───────────────────────────
 MODELO = [
-  ('El problema', 'Pruebo las recargas a celular; el riesgo es que el cliente pierda plata si el operador falla.'),
-  ('La evidencia', 'El mapa de capas con mi pieza resaltada, el reporte con el CP-106 y la línea que lo prueba: esperado $1.500.000, obtenido $1.480.000.'),
-  ('La decisión', 'Lo verifico por API y no por la pantalla, porque la pantalla pinta lo que le dicen. Y no automaticé la conciliación con el operador real: no hay ambiente de pruebas.'),
-  ('El lunes', 'El lunes, en mi equipo, cada rojo del daily llega con su caja y su línea.'),
+  ('El problema', 'Pruebo la firma con tarjeta de coordenadas; el riesgo es que una transferencia alta salga sin firma o que un cliente quede bloqueado sin razón.'),
+  ('La evidencia', 'El reporte del ejecutor: 10 escenarios en verde, y el rojo que me enseñó algo: mi borrador fijaba la coordenada A4, y la coordenada la elige el banco.'),
+  ('La decisión', 'La coordenada no va en la tabla: el paso la lee del banco y busca su valor en la tarjeta de pruebas. Y no automaticé la firma por toque en el celular: no hay ambiente para eso.'),
+  ('El lunes', 'El lunes, en la regresión de cada release, la firma corre sola con estas diez filas.'),
 ]
 MODELO_FRASE = 'Lo que vieron tiene cuatro partes: problema, evidencia, decisión y lunes. Su lámina 1 empieza igual.'
 ENSAYO = ('En las **mismas salas** (Teams conserva la asignación): cada persona, **90 segundos** con su apertura y su falla; '
@@ -146,17 +201,17 @@ CREDITOS_NOTA = 'Si vas por la vía de especificador, la lámina 1 lleva la lín
 FORMATO_S10 = ('Individual: unos 6 minutos más 2 de preguntas. En equipo (2 a 4 personas): unos 12 minutos más 3, y cada persona presenta su CP. '
                'La demo es el reporte ya generado y las capturas, no una corrida en vivo.')
 
-# ─────────────────────────── 7:44 · Boleto de la S9 (a la vez; correctas: c, a, b, c). La 4 es un rojo nuevo ───────────────────────────
+# ─────────────────────────── 7:45 · Boleto de la S9 (a la vez; correctas: c, a, b, c). La 4 es un rojo nuevo ───────────────────────────
 BOLETO = [
-  ('Una prueba falló la primera vez y pasó al reintentar. ¿Qué es?',
-   ['un verde', 'un rojo del sistema', 'un *flaky*: una alerta que hay que investigar'], 'c',
-   FRASE_FLAKY),
-  ('El rojo del ambiente sin clave no dejó trace. ¿Cuál es la evidencia?',
-   ['la consola: falló en el segundo cero y dice qué falta', 'no hay evidencia: hay que repetirla', 'la captura de la pantalla'], 'a',
-   'La ausencia de trace también dice algo: no llegó a abrir el navegador.'),
-  ('El saldo tarda 7 s y el `expect` espera 5. ¿Qué haces primero?',
-   ['`test.slow()`', 'mirar la red del trace y abrir el ticket al ambiente con la hora y la petición', 'subir `retries` a 3'], 'b',
-   '`test.slow()` no cambia el *timeout* del `expect`, y los reintentos lo esconden.'),
+  ('En el ejecutor: «Esperado: Superaste el límite diario de recargas · Obtenido: Superaste el límite diario de recargas ($200.000)». ¿Qué caja?',
+   ['sistema', 'ambiente', 'script: el esperado está mal copiado'], 'c',
+   'El banco dijo lo que dice la regla; el caso lo copió incompleto. Lo arregla QA.'),
+  ('Ya recargó $180.000 y recarga $20.000. ¿Qué pasa?',
+   ['pasa: el límite es «más de» y llegar justo a $200.000 se permite', 'el banco la rechaza por el límite diario', 'el banco pide el código de seguridad'], 'a',
+   'Verificado en el ejecutor: $20.000 pasa y $20.001 se rechaza.'),
+  ('Una prueba con «firma con el valor «213»» (el valor de A1) pasa una vez y falla diez. ¿Qué es?',
+   ['un bug del banco', 'un *flaky*: el valor fijo solo acierta cuando el banco pide A1', 'un verde'], 'b',
+   'La coordenada cambia en cada transferencia: un valor fijo acierta 1 de cada 64 veces. ' + FRASE_FLAKY),
   ('Un rojo nuevo: la transferencia responde `401 Unauthorized` en QA y en desarrollo pasa. ¿Qué caja?',
    ['sistema', 'script', 'ambiente: la credencial o el permiso de ese ambiente'], 'c',
    'Mismo código, otro ambiente, una credencial que no sirve: ambiente. La evidencia es el 401 y en qué ambiente pasa.'),
@@ -164,31 +219,30 @@ BOLETO = [
 
 # ─────────────────────────── Horario (la pausa es el muro) ───────────────────────────
 HORARIO = [
-  ('5:50', 'Reporte del triage abierto; la tabla «Sala N → rojos» lista en la página', '—', 'Las salas se crean en el momento, no antes'),
-  ('6:00', 'Llegada: la línea «confirmo · del criterio de listo me falta» en el chat', 'Una línea por persona', 'A las 6:12 cuentas en voz alta'),
-  ('6:12', 'Gancho', '—', FRASE_GANCHO),
-  ('6:15', 'Ficha de las tres cajas · «¿en qué caja va?» a la vez, por el mensaje de error', '3 letras (b c a)', FRASE_REGLA),
-  ('6:25', 'Mírame: el rojo 2 y el rojo 4 con su trace; el *flaky*; `attach` y `test.slow()` en una frase cada uno', '—', '**Corte duro a los 10 minutos**'),
-  ('6:35', 'Crear 4 salas con **Automáticamente** (aleatorio), límite de 15 min, y abrirlas. El número de sala dice los rojos (Sala 1 = rojos 1 y 4)', '—', ROLES_SALA),
-  ('6:38', '**Salas, 15 min:** dos rojos por sala, con anuncios en el minuto 8 y en el 12', '«Sala X · rojo N · caja · evidencia»', SALAS_NOTA),
-  ('6:53', 'Vuelta: «4 de 4» en el chat principal; lo que no coincidió', '—', 'Se corta: las salas en pantalla'),
+  ('5:50', '4 salas creadas a mano, una por regla, con los grupos del correo ya asignados', '—', REGLAS_SALA),
+  ('6:00', 'Llegada: «grupo · sala» en el chat', 'Una línea por persona', 'A las 6:08 asignas a quien falte, sin negociar'),
+  ('6:08', 'Gancho: el borrador de la coordenada', '—', FRASE_GANCHO),
+  ('6:11', 'Mírame en el ejecutor: el borrador reescrito y un rojo de cada caja · «¿en qué caja va?» a la vez', '3 letras (c b a)', FRASE_REGLA),
+  ('6:18', '**Salas por regla, 38 min:** el arranque, la tarjeta de trampas y 4 filas suyas, con anuncios a las 6:30 y 6:45', 'La línea de la sala', SALAS_NOTA),
+  ('6:56', 'Vuelta: «4 de 4» en el chat principal', '—', 'Nadie comparte pantalla'),
   ('7:00', '**Pausa: es el muro**', '', ''),
-  ('7:07', '**Tu proyecto (20 min fijos, en la sala principal):** una falla provocada y clasificada, y su lámina', '«Mi CP · falla · caja · evidencia»', PROYECTO_ESPECIFICADOR),
-  ('7:27', 'El modelo del instructor: 3 minutos con el cronómetro en pantalla', '—', MODELO_FRASE),
-  ('7:30', '**Ensayo en las mismas salas:** 90 s cada uno y 30 s de feedback', 'La tarjeta', FRASE_ENSAYO),
-  ('7:44', 'Boleto a la vez (con un rojo nuevo) · el orden de la S10 en el chat', '4 letras (c a b c)', ''),
-  ('7:52', 'CI en una captura y cierre', '—', FRASE_CIERRE),
-  ('7:57', 'Colchón', '', 'Hasta las 8:00'),
+  ('7:07', 'Dos líneas del chat, con cronómetro: una bien clasificada y otra no', '—', 'Máximo 5 minutos'),
+  ('7:12', '**Su rojo y su lámina (18 min, en las mismas salas):** la falla clasificada y la lámina 4', '«Mi CP · falla · caja · evidencia»', PROYECTO_ESPECIFICADOR),
+  ('7:30', 'El modelo del instructor: 3 minutos con el cronómetro en pantalla', '—', MODELO_FRASE),
+  ('7:33', '**Ensayo en las mismas salas:** 90 s cada uno y 30 s de feedback', 'La tarjeta', FRASE_ENSAYO),
+  ('7:45', 'Boleto a la vez (con un rojo nuevo) · el orden de la S10 en el chat', '4 letras (c a b c)', ''),
+  ('7:52', 'CI y flaky en una captura, y cierre', '—', FRASE_CIERRE),
+  ('7:56', 'Colchón', '', 'Hasta las 8:00'),
 ]
 CI_FRASE = 'Esto lo corre una máquina en cada push: `pruebas.yml` corre `npm run verificar-clase` y deja el reporte y las evidencias. Es su job de Jenkins o de Azure DevOps.'
-CORTE = 'Si vas tarde, se corta en este orden: la captura de CI → las salas en pantalla durante la vuelta → el *flaky* del mírame.'
-NO_SE_CORTA = 'No se cortan nunca: la pausa, el proyecto, el ensayo y el boleto.'
+CORTE = 'Si vas tarde, se corta en este orden: la captura de CI y el flaky → las dos líneas del chat de las 7:07 (queda el conteo) → el modelo baja a 2 minutos.'
+NO_SE_CORTA = 'No se cortan nunca: la pausa, las salas, su rojo y su lámina, el ensayo y el boleto.'
 
 # ─────────────────────────── La guía de estudio ───────────────────────────
-GUIA_S9 = {'s': 'S9', 'fecha': 'jue 3 dic', 'tema': 'Errores, registro y CI',
+GUIA_S9 = {'s': 'S9', 'fecha': 'jue 3 dic', 'tema': 'Tus casos, tus rojos: errores y triage',
   'idea': IDEA_FUERZA,
-  'conceptos': ['Las tres cajas: sistema, script o ambiente, y la evidencia que decide (trace, consola o regla)', 'Un *flaky* es una alerta: falló y pasó al reintentar', 'El registro de la corrida (`attach`), el bug conocido (`test.fail`) y el pipeline (`pruebas.yml`)'],
-  'enlaces': [('Actividades S9', 'actividades-s9.html'), ('Reporte del triage', 'reportes/triage/index.html'), ('Plantilla de láminas de la S10', 'laminas-s10.html'), ('Triage de fallas', REPO + '/blob/main/docs/triage.md')], 'video': []}
+  'conceptos': ['Las tres cajas: sistema, script o ambiente, y la evidencia que decide (el esperado contra el obtenido, el trace o la consola)', 'Las filas salen de técnicas: límite − 1, límite, límite + 1, partición inválida y reglas cruzadas', 'Lo que elige el sistema no va en la tabla: la firma con tarjeta de coordenadas', 'Un *flaky* es una alerta: falló y pasó al reintentar'],
+  'enlaces': [('Actividades S9', 'actividades-s9.html'), ('Ejecutor de Gherkin', 'ejecutor-gherkin.html'), ('Reporte del triage', 'reportes/triage/index.html'), ('Plantilla de láminas de la S10', 'laminas-s10.html'), ('Triage de fallas', REPO + '/blob/main/docs/triage.md')], 'video': []}
 
 FUENTES = [
   'Playwright, «Retries» (playwright.dev/docs/test-retries): reintentos y pruebas *flaky*.',

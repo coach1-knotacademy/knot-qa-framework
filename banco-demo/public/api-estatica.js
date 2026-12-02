@@ -7,6 +7,8 @@ window.crearApiEstatica = (almacen = localStorage, { esperar = (ms) => new Promi
   const { calcularGmf, validarTransferencia, validarRecarga, hacerRecarga, RECARGA_CON_CODIGO } = window.ReglasBanco;
   // Reglas nuevas (proyecto Gherkin): solo agregadas. Ver el final de reglas.js.
   const { revisarCodigoDeIngreso, validarReglasNuevasDeTransferencia, registrarTransferencia, inscribirBeneficiario, moverReloj, minutosDelReloj, horaLegible } = window.ReglasBanco;
+  // Regla nueva (e), S9: firma con tarjeta de coordenadas (opt-in por sesión).
+  const { activarFirma, pedirFirma, revisarFirma, tarjetaDeCoordenadas } = window.ReglasBanco;
   const USUARIOS = {
     ana: { clave: 'Clave123', nombre: 'Ana Pérez' },
     luis: { clave: 'Clave123', nombre: 'Luis Gómez' },
@@ -17,6 +19,30 @@ window.crearApiEstatica = (almacen = localStorage, { esperar = (ms) => new Promi
   const guardar = (k, v) => almacen.setItem('demo:' + k, JSON.stringify(v));
   const azar = () => String(Math.floor(100000 + Math.random() * 900000));
   const r = (estado, datos) => ({ estado, datos });
+
+  /**
+   * La transferencia, con todas sus reglas en orden: las de siempre, las nuevas (b) y (c), la firma (e) y la hora de corte (d).
+   * conFirma: false cuando ya se firmó (/api/transferencias/firmar): las reglas se revisan otra vez, la firma no.
+   */
+  function transferir(sesion, { origen, destino, monto }, conFirma) {
+    const cuenta = sesion.cuentas.find((c) => c.numero === origen);
+    if (!cuenta) return r(400, { error: 'La cuenta de origen no existe' });
+    const error = validarTransferencia({ origen, destino, monto, saldo: cuenta.saldo });
+    if (error) return r(400, { error });
+    // Reglas nuevas (b) y (c), DESPUÉS de las de siempre: beneficiario en espera y tope diario.
+    const nueva = validarReglasNuevasDeTransferencia(sesion, { destino: String(destino), monto });
+    if (nueva) return r(400, { error: nueva });
+    // Regla nueva (e): si la sesión firma con tarjeta y el monto pasa de $200.000, el banco pide una coordenada.
+    if (conFirma) {
+      const firma = pedirFirma(sesion, { origen, destino, monto }, Math.random);
+      if (firma) return r(firma.estado, firma.datos);
+    }
+    const gmf = calcularGmf(monto);
+    cuenta.saldo -= cuenta.tipo === 'Corriente' ? monto : monto + gmf;
+    // Regla nueva (d): pasada la hora de corte agrega «programada» y su mensaje; antes del corte la respuesta es la de siempre.
+    const corte = registrarTransferencia(sesion, monto);
+    return r(201, { comprobante: azar(), monto, gmf, total: monto + gmf, saldo: cuenta.saldo, ...corte });
+  }
 
   return async (ruta, opciones = {}) => {
     const url = new URL(ruta, location.href);
@@ -64,20 +90,24 @@ window.crearApiEstatica = (almacen = localStorage, { esperar = (ms) => new Promi
     }
     if (camino === '/api/transferencias') {
       const { origen, destino, monto } = cuerpo;
-      const cuenta = sesion.cuentas.find((c) => c.numero === origen);
-      if (!cuenta) return r(400, { error: 'La cuenta de origen no existe' });
-      const error = validarTransferencia({ origen, destino, monto, saldo: cuenta.saldo });
-      if (error) return r(400, { error });
-      // Reglas nuevas (b) y (c), DESPUÉS de las de siempre: beneficiario en espera y tope diario.
-      const nueva = validarReglasNuevasDeTransferencia(sesion, { destino: String(destino), monto });
-      if (nueva) return r(400, { error: nueva });
-      const gmf = calcularGmf(monto);
-      cuenta.saldo -= cuenta.tipo === 'Corriente' ? monto : monto + gmf;
-      // Regla nueva (d): pasada la hora de corte agrega «programada» y su mensaje; antes del corte la respuesta es la de siempre.
-      const corte = registrarTransferencia(sesion, monto);
+      const respuesta = transferir(sesion, { origen, destino, monto }, true);
       guardar('sesion:' + token, sesion);
-      return r(201, { comprobante: azar(), monto, gmf, total: monto + gmf, saldo: cuenta.saldo, ...corte });
+      return respuesta;
     }
+    if (camino === '/api/transferencias/firmar') {
+      // Regla nueva (e): la firma de una transferencia que pidió coordenada. { idFirma, valor }.
+      const { rechazo, transferencia } = revisarFirma(sesion, cuerpo);
+      const respuesta = rechazo ? r(rechazo.estado, rechazo.datos) : transferir(sesion, transferencia, false);
+      guardar('sesion:' + token, sesion);
+      return respuesta;
+    }
+    if (camino === '/api/pruebas/firma') {
+      // Ambiente de pruebas (e): esta sesión firma sus transferencias de más de $200.000 con tarjeta de coordenadas.
+      const { estado, datos } = activarFirma(sesion);
+      guardar('sesion:' + token, sesion);
+      return r(estado, datos);
+    }
+    if (camino === '/api/pruebas/tarjeta') return r(200, tarjetaDeCoordenadas()); // la tarjeta de práctica (el «archivo» del tester)
     if (camino === '/api/beneficiarios') {
       // Regla nueva (c): inscribir un beneficiario. Se le puede transferir 30 minutos después (del reloj de pruebas).
       const { estado, datos } = inscribirBeneficiario(sesion, cuerpo);

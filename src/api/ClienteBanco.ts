@@ -33,6 +33,10 @@ export interface Comprobante {
   /** Regla nueva (hora de corte): desde las 8:00 p. m. del reloj de pruebas la transferencia sale «programada». */
   programada?: boolean;
   mensaje?: string;
+  /** Regla nueva (S9, firma con tarjeta): si el banco pide una coordenada, responde 202 con estos tres. */
+  idFirma?: string;
+  coordenada?: string;
+  requiereFirma?: boolean;
 }
 
 /** Regla nueva · lo que responde el banco al inscribir un beneficiario (o «error»). */
@@ -148,6 +152,24 @@ export class ClienteBanco {
    */
   async moverReloj(cambio: { hora?: string; minutos?: number }): Promise<Respuesta<{ hora?: string; error?: string }>> {
     const respuesta = await this.request.post('/api/pruebas/reloj', { data: cambio, headers: this.encabezados() });
+    return { estado: respuesta.status(), datos: await respuesta.json() };
+  }
+
+  /** Regla nueva (S9) · ambiente de pruebas: esta sesión firma sus transferencias de más de $200.000 con tarjeta de coordenadas. */
+  async activarFirma(): Promise<Respuesta<{ firma?: string; pideFirmaDesde?: number; error?: string }>> {
+    const respuesta = await this.request.post('/api/pruebas/firma', { data: {}, headers: this.encabezados() });
+    return { estado: respuesta.status(), datos: await respuesta.json() };
+  }
+
+  /** Regla nueva (S9) · ambiente de pruebas: la tarjeta de coordenadas de práctica ({ A1: '113', … }). */
+  async tarjeta(): Promise<Respuesta<Record<string, string>>> {
+    const respuesta = await this.request.get('/api/pruebas/tarjeta', { headers: this.encabezados() });
+    return { estado: respuesta.status(), datos: await respuesta.json() };
+  }
+
+  /** Regla nueva (S9) · POST /api/transferencias/firmar: el valor de la coordenada que pidió el banco. */
+  async firmar(idFirma: string, valor: string): Promise<Respuesta<Comprobante>> {
+    const respuesta = await this.request.post('/api/transferencias/firmar', { data: { idFirma, valor }, headers: this.encabezados() });
     return { estado: respuesta.status(), datos: await respuesta.json() };
   }
 

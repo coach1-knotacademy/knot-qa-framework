@@ -4,7 +4,7 @@ Construye sobre las capas de la S3 (ver [arquitectura.md](arquitectura.md)), la 
 
 **Un rojo no es un bug hasta que sabes de quién es.**
 
-Objetivo de la sesión: Ante un rojo, decir en qué caja va (sistema, script o ambiente) y con qué evidencia (el trace, la consola o la regla del negocio).
+Objetivo de la sesión: En grupo, diseñar 5 casos de una regla del banco, ejecutarlos y decir de cada rojo en qué caja va (sistema, script o ambiente) con su evidencia: el esperado contra el obtenido.
 
 > Antes de abrir un bug, díganme la caja y la línea que lo prueba.
 
@@ -33,11 +33,11 @@ Objetivo de la sesión: Ante un rojo, decir en qué caja va (sistema, script o a
 
 | La caja | Qué es | Cómo se ve el mensaje | A quién va el ticket |
 |---|---|---|---|
-| **Sistema** | El esperado sale de la **regla del negocio** y el sistema no la cumple. | Esperado contra obtenido de una regla: `Expected: 1500000 · Received: 1480000`. | Ticket a desarrollo, con la regla y el ID del caso. |
-| **Script** | La **prueba** está mal: el localizador, el `await`, el dato o el esperado mal escrito. | El localizador no aparece: `waiting for locator(...)` hasta `Test timeout of 30000ms exceeded`, y en la captura el elemento sí está, en otro lugar de la pantalla. | Lo arregla QA: es su código. |
-| **Ambiente** | Lo que la prueba **necesita** no está: una clave, un servicio, la red o el tiempo de respuesta. | Falta una clave, `401`, conexión rechazada, o en la red del trace una petición sin respuesta (pendiente o cancelada). | Ticket a infraestructura o al dueño del servicio, con la hora y la petición. |
+| **Sistema** | El esperado sale de la **regla del negocio** y el sistema no la cumple. | Esperado contra obtenido de una regla: en el ejecutor, «Esperado: $1.500.000 · Obtenido: $1.480.000» (CP-106, BUG-04). | Ticket a desarrollo, con la regla y el ID del caso. |
+| **Script** | La **prueba** está mal: el dato, el esperado mal copiado, un paso que no existe o el localizador. | En el ejecutor: «Esperado: Superaste el límite diario de recargas · Obtenido: … ($200.000)», o «Paso no definido». En código: `waiting for locator(...)` hasta `Test timeout of 30000ms exceeded`. | Lo arregla QA: es su caso o su código. |
+| **Ambiente** | Lo que la prueba **necesita** no está: una clave, un servicio, la red o el tiempo de respuesta. | La página no carga, un `401` porque falta el código de clase o una clave, o una petición sin respuesta. | Ticket a infraestructura o al dueño del servicio, con la hora y la petición. |
 
-## Los 4 rojos
+## Los 4 rojos de código (repaso)
 
 ### Rojo 1 · El operador no responde y el saldo baja · caja: **sistema**
 
@@ -51,7 +51,6 @@ Received: 1480000
 - **Cómo se provoca.** El CP-106 **sin** la marca `hallazgoEsperado`: el operador simulado no responde (número de pruebas `3000000504`).
 - **La evidencia.** La **regla del negocio**: el cliente no pierde la plata. Esperado $1.500.000, obtenido $1.480.000 (por API, el saldo real). En la red, `POST recargas` responde 504: ese es el escenario del caso (el operador no responde), no la falla. La caja la decide la regla.
 - **Lo que se aprende.** En la suite, el mismo caso sale como **falla esperada**: es el cuarto estado. Un bug conocido, registrado con su ID (BUG-04), que no ensucia la corrida y avisa si un día se arregla.
-- **Lo ven:** Sala 1 y Sala 4.
 - **Capturas:** [1 · la acción](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/capturas/rojo1-1-accion.png) · [2 · el error](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/capturas/rojo1-2-error.png) · [3 · la red](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/capturas/rojo1-3-red.png) · [el trace](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/traces/rojo1.zip) (zip, para trace.playwright.dev)
 
 ### Rojo 2 · El rediseño rompe un localizador · caja: **script**
@@ -67,7 +66,6 @@ Call log:
 - **Cómo se provoca.** `REDISENO=1` cambia la pantalla y la prueba usa `PaginaRecargasHeredada`, con los localizadores de antes.
 - **La evidencia.** El **trace**: `selectOption` espera un XPath que nunca aparece, hasta que vence el límite de la prueba (30 s). En la captura, la lista «Operador» está ahí, con el mismo nombre, en otro contenedor.
 - **Lo que se aprende.** La escalera de la S6: rol y nombre sobreviven al rediseño; el localizador frágil, no.
-- **Lo ven:** Sala 2 y Sala 4.
 - **Capturas:** [1 · la acción](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/capturas/rojo2-1-accion.png) · [2 · el error](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/capturas/rojo2-2-error.png) · [3 · la red](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/capturas/rojo2-3-red.png) · [el trace](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/traces/rojo2.zip) (zip, para trace.playwright.dev)
 
 ### Rojo 3 · Falta la clave · caja: **ambiente**
@@ -84,7 +82,6 @@ Error: Falta CLAVE_BANCO para el ambiente qa. Defínela en la terminal: $env:CLA
 - **Cómo se provoca.** Se corre contra el ambiente `qa` sin la clave en la terminal: `npm.cmd run triage:sin-clave`.
 - **La evidencia.** **No hay trace**: todo cae en el segundo cero y la **consola** dice qué clave falta. Esa ausencia también es evidencia.
 - **Lo que se aprende.** Fallar de inmediato (S6) y el `throw` de la configuración: falla la corrida entera, no una prueba.
-- **Lo ven:** Sala 2 y Sala 3.
 - **Capturas:** [1 · la consola](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/capturas/rojo3-1-consola.png)
 
 ### Rojo 4 · El saldo tarda más que el expect · caja: **ambiente**
@@ -107,25 +104,54 @@ Call log:
 - **Cómo se provoca.** `page.route` demora el servicio de saldos 7 segundos; el `expect` espera 5.
 - **La evidencia.** En la **red** del trace, la petición de saldos (`GET cuentas`) no tiene respuesta: sale cancelada, sin duración ni tamaño, y el `expect` venció a los 5 s. El servicio no respondió a tiempo. El localizador `#saldo` sí se encontró (el call log dice «14 × locator resolved»): no es del script. Con `--retries=1` y la demora solo en el primer intento, el reporte dice **1 flaky**.
 - **Lo que se aprende.** Ni `test.slow()` (triplica el *timeout* de la prueba, no el del `expect`) ni subir el *timeout* lo arreglan: es un ticket al ambiente, con la hora y la petición.
-- **Lo ven:** Sala 1 y Sala 3.
 - **Capturas:** [1 · la acción](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/capturas/rojo4-1-accion.png) · [2 · el error](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/capturas/rojo4-2-error.png) · [3 · la red](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/capturas/rojo4-3-red.png) · [el trace](https://coach1-knotacademy.github.io/knot-qa-framework/reportes/triage/traces/rojo4.zip) (zip, para trace.playwright.dev)
 
-## Las salas
+## Las salas de la clase (por regla, en el ejecutor)
 
-Cada rojo lo ven dos salas: si no coinciden en la caja, ese es el debate de la vuelta.
+Cada sala arranca de **su ejemplo en el ejecutor**: la fila 1 sale verde y hay **un rojo sembrado** para calentar. Lo que cuenta son **sus** filas: cada persona escribe al menos una (es su CP), una técnica por fila, y el reto de la regla.
 
-| Sala | Rojos |
+| Sala | La regla | Arranque | El reto |
+|---|---|---|---|
+| 1 · Recargas | Mínimo $1.000 y máximo $100.000 · más de $50.000 pide código · límite diario $200.000 (es «más de»). | CP-140 y CP-141 (rojo sembrado: CP-141) | Hay un bug sembrado en esta regla. Pista: el celular de prueba 3000000504. |
+| 2 · Transferencias y saldo | Mínimo $1.000 · el 4x1000 se cobra desde Ahorros o desde Corriente · saldo insuficiente · tope diario $1.500.000. | CP-150 a CP-152 (rojo sembrado: CP-151) | Hay bugs sembrados en esta regla. Pista: el límite exacto y la otra cuenta. |
+| 3 · Ingreso y código de seguridad | Código por SMS · al tercer código equivocado se bloquea · un usuario bloqueado no entra, lo escriba como lo escriba. | CP-160 y CP-161 (rojo sembrado: CP-161) | Hay un bug sembrado en esta regla. Pista: «lo escriba como lo escriba». |
+| 4 · Firma con tarjeta de coordenadas | Más de $200.000 pide una coordenada que elige el banco · valor de 3 dígitos · al tercer valor equivocado se bloquea. | CP-170 y CP-171 (rojo sembrado: CP-171) | Con la tarjeta bloqueada, ¿debería pasar una transferencia de $100.000? ¿Regla o bug? Escriban el caso y defiéndanlo. |
+
+La línea pegable: `Sala X · ___ escenarios, ___ en verde, ___ en rojo · un rojo de nuestras filas: CP-___ · caja: ___ · evidencia: ___ (el esperado contra el obtenido)`
+
+Salas **por regla**, de **5 personas como máximo**: cada grupo entra entero a la sala de su regla, y quien va solo completa una sala. **Corre el ejecutor y comparte pantalla** quien va primero en orden alfabético; **pega en el chat** el segundo; **cuida el reloj** el tercero.
+
+## La tarjeta de trampas
+
+| La trampa | Cómo se ve | El arreglo |
+|---|---|---|
+| El esperado escrito de memoria | «Esperado: Superaste el límite diario de recargas» · «Obtenido: … ($200.000)» | Se copia de la regla, letra por letra, con los paréntesis. |
+| Una fila de otra regla en el Esquema | $1.000 en «recarga rechazada»: sale comprobante, no mensaje | Va en otro Esquema: mismos pasos, otro dato, el mismo tipo de Entonces. |
+| «Ve el mensaje» cuando la operación pasa | «Obtenido: (sin mensaje: el banco aceptó la transferencia…)» | Lo que pasa se comprueba con «ve el comprobante «Transferencia exitosa»». |
+| El límite «más de» | ¿Ya recargó $180.000 y recarga $20.000 supera el límite? | No: llegar justo pasa. El par es $20.000 (pasa) y $20.001 (rechaza). |
+| El saldo sin valor | «y el saldo no cambia» | Con su valor: «Y su saldo de Ahorros sigue en $1.500.000». |
+| El título repetido | Tres filas con el mismo título en el reporte | El dato va en el título: «…: &lt;monto&gt; (&lt;tecnica&gt;)». |
+| Un dato que elige el sistema | «firma con la coordenada A4» | Lo que elige el banco no va en la tabla: el paso lo lee («firma con la coordenada que le pidió el banco»). |
+
+## Una técnica por fila
+
+| La técnica | Qué fila sale |
 |---|---|
-| Sala 1 | 1 y 4 |
-| Sala 2 | 2 y 3 |
-| Sala 3 | 3 y 4 |
-| Sala 4 | 1 y 2 |
+| límite − 1 | el valor justo antes del borde: $999 si el mínimo es $1.000 |
+| límite | el borde exacto: $1.000, o $200.000 cuando la regla es «más de» |
+| límite + 1 | el primero del otro lado: $100.001, $200.001 |
+| partición inválida | un representante de lo que no se acepta: $150.000, letras, un celular de 6 dígitos |
+| reglas cruzadas | dos reglas a la vez: ¿cuál mensaje gana? (saldo bajo y monto alto, tope y firma) |
 
-La línea pegable: `Sala X · rojo N · caja: ___ · evidencia: ___ (la línea del trace, de la consola o la regla)`
+## El mírame (en el ejecutor)
 
-Salas **aleatorias**. **Pega en el chat** quien va primero en orden alfabético; **cuida el reloj** el segundo. Si a los 60 segundos nadie pegó, pega el siguiente.
+| Qué | Dónde | Qué se ve |
+|---|---|---|
+| El primer borrador | Ejecutor → «Sala 4 · Firma con tarjeta» → Ejecutar | El CP-171 sale rojo: «Paso no definido». La coordenada A4 la puso el tester, y la elige el banco. |
+| Reescrito | «Y firma con la coordenada que le pidió el banco» → Ejecutar | Verde: el comprobante dice «Total debitado: $502.000» y Ahorros queda en $998.000. |
+| Un rojo de cada caja | CP-141 (Sala 1) · CP-106 (ejemplo «S7») · la demo de voz sin código de clase | Script: el esperado mal copiado · sistema: BUG-04 · ambiente: el 401. |
 
-## El mírame
+## Repaso: los rojos de código, el trace y el flaky
 
 | Qué | El comando | Qué se ve |
 |---|---|---|
@@ -155,9 +181,9 @@ Salas **aleatorias**. **Pega en el chat** quien va primero en orden alfabético;
 
 ## Tu proyecto
 
-**Una falla provocada en tu CP y clasificada**: cambia una fila de tu tabla de la S8 (un esperado, un dato) o rompe algo a propósito, mira el rojo y di su caja con su evidencia. Arma tu **lámina de la falla** con la plantilla. Pega en el chat principal: «Mi CP · falla: ___ · caja: ___ · evidencia: ___».
+**Su rojo, clasificado y en su lámina**: tomen el rojo más interesante de su sala (el bug sembrado, si lo encontraron), digan su caja con su evidencia y armen la **lámina 4** con la plantilla. Pega en el chat principal: «Mi CP · falla: ___ · caja: ___ · evidencia: ___».
 
-Si vas por la vía de especificador, tu escenario ya corre en el ejecutor de Gherkin: cambia una fila de tus Ejemplos, predice el rojo y después ejecútalo.
+Si tu proyecto es otro (la voz, el móvil o tu propio caso): lleva su escenario al ejecutor o al revisor, provoca un rojo cambiando una fila y clasifícalo igual.
 
 ## Fuentes
 

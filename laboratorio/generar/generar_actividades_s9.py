@@ -23,8 +23,9 @@ sys.path.insert(0, str(D))
 from fichas_s7 import FILAS, CRITERIO_LISTO, PROYECTO, GUIA  # noqa: E402
 from fichas_s9 import (PAGES, REPO, ACTIVIDADES_S8, CPS_PAGINA, LAMINAS, REPORTE_TRIAGE, TEMA, OBJETIVO, IDEA_FUERZA,  # noqa: E402
                        FRASE_GANCHO, FRASE_REGLA, FRASE_FLAKY, FRASE_ENSAYO, FRASE_CIERRE, FRASE_CHAT, LLEGADA, LLEGADA_EJEMPLO,
-                       FICHA, CAJAS, EN_QUE_CAJA, ROJOS, SALAS, SALAS_NOTA, LINEA_SALA, ROLES_SALA, ANUNCIO_8, ANUNCIO_12,
-                       CRITERIO_SALA, MIRAME, UNA_LINEA, FUENTES_FRASES, SIN_INSTALAR, PROYECTO_S9, PROYECTO_ESPECIFICADOR,
+                       FICHA, CAJAS, EN_QUE_CAJA, ROJOS, SALAS, SALAS_NOTA, LINEA_SALA, ROLES_SALA, ANUNCIO_1, ANUNCIO_2,
+                       CRITERIO_SALA, MIRAME, REPASO, UNA_LINEA, FUENTES_FRASES, SIN_INSTALAR, PROYECTO_S9, PROYECTO_ESPECIFICADOR,
+                       TRAMPAS, TECNICAS, MAPEO, REGLAS_SALA,
                        MODELO, MODELO_FRASE, ENSAYO, TARJETA_FEEDBACK, PREGUNTAS_ENSAYO, CREDITOS_NOTA, FORMATO_S10, BOLETO,
                        HORARIO, CI_FRASE, FUENTES, a_html)
 
@@ -194,43 +195,41 @@ def chip_caja(caja):
 
 # ─────────────────────────── Datos que cruzan las secciones ───────────────────────────
 POR_N = {r['n']: r for r in ROJOS}
-SALAS_DE = {r['n']: [s for s, ns in SALAS if r['n'] in ns] for r in ROJOS}
-assert all(len(v) == 2 for v in SALAS_DE.values()), 'Cada rojo lo ven dos salas (SALAS_NOTA)'
-assert {r['caja'] for r in ROJOS} == {'sistema', 'script', 'ambiente'}, 'Los rojos cubren las tres cajas'
+assert {r['caja'] for r in ROJOS} == {'sistema', 'script', 'ambiente'}, 'Los rojos del repaso cubren las tres cajas'
+EJECUTOR = PAGES + 'ejecutor-gherkin.html'
+EJEMPLOS_EJECUTOR = set(re.findall(r"\('(s9-sala\d)'", (D / 'generar_ejecutor.py').read_text(encoding='utf-8')))
+assert {sa['ejemplo'] for sa in SALAS} <= EJEMPLOS_EJECUTOR, f'Cada sala necesita su ejemplo en el ejecutor: {EJEMPLOS_EJECUTOR}'
 
 MOLDE_SALA = LINEA_SALA.split(' (')[0]
-assert MOLDE_SALA.count('___') == 2 and MOLDE_SALA.startswith('Sala X · rojo N'), f'LINEA_SALA cambió de forma: {LINEA_SALA}'
+assert MOLDE_SALA.count('___') == 6 and MOLDE_SALA.startswith('Sala X · '), f'LINEA_SALA cambió de forma: {LINEA_SALA}'
 PISTA_SALA = LINEA_SALA[len(MOLDE_SALA):].strip(' ()')
 
 m = re.search(r'«(Mi CP[^»]+)»', PROYECTO_S9)
 assert m and m.group(1).count('___') == 3, 'PROYECTO_S9 ya no trae la línea «Mi CP · falla: ___ · caja: ___ · evidencia: ___»'
 MOLDE_PROYECTO = m.group(1)
 
-m = re.search(r'\*\*(confirmo: .+?)\*\*', LLEGADA)
-assert m and m.group(1).count('___') == 2, 'LLEGADA ya no trae «confirmo: … ___ · … ___»'
+m = re.search(r'\*\*(grupo: .+?)\*\*', LLEGADA)
+assert m and m.group(1).count('___') == 2, 'LLEGADA ya no trae «grupo: ___ · sala: ___»'
 MOLDE_LLEGADA = m.group(1)
 
 
 # ─────────────────────────── Secciones ───────────────────────────
 def seccion_llegada():
-    criterio = ''.join(
-        f'<label class="check chico"><input type="checkbox" class="falta" value="{n}"> <span><b>{n}</b> · {a_html(t)}</span></label>'
-        for n, (t, _) in enumerate(CRITERIO_LISTO, 1))
+    salas = ''.join(f'<option value="{sa["n"]}">Sala {sa["n"]} · {e(sa["nombre"])}</option>' for sa in SALAS)
     return f'''<section id="llegada">
 <div class="card c-yel">
-<h2>La línea de llegada · <span class="acc">una cada uno</span></h2>
+<h2>La línea de llegada · <span class="acc">tu grupo y tu sala</span></h2>
 <div class="meta"><span class="chip">{hora('Llegada')} · antes de saludar</span><span class="chip">en el chat principal</span></div>
 <p class="frase-grande">{a_html(LLEGADA)}</p>
 <p class="nota">Por ejemplo: <code>{e(LLEGADA_EJEMPLO)}</code></p>
 <div class="rescate">
-<label>Cómo presento <select id="l-modo"><option value="">elige…</option><option value="individual">individual</option><option value="equipo">en equipo</option></select></label>
-<label id="l-con-caja" hidden>Con quién <input id="l-con" type="text" placeholder="los nombres de tu equipo" autocomplete="off"></label>
-<fieldset class="ancho criterio-listo"><legend>Del criterio de listo me falta (marca lo que <b>no</b> tienes todavía)</legend>{criterio}</fieldset>
+<label>Mi grupo <input id="l-grupo" type="text" placeholder="individual, o «con ___ y ___»" autocomplete="off"></label>
+<label>Mi sala <select id="l-sala"><option value="">elige…</option>{salas}<option value="sin grupo">sin grupo: que me asignen</option></select></label>
 </div>
 <p class="paso" style="margin-top:12px">así queda en el chat</p>
 <p class="linea-chat" id="llegada-linea"></p>
 <p>{boton_copiar("copiar-llegada", "Copiar mi línea")}</p>
-<p class="nota">Los siete puntos son los del <a href="{PROYECTO}#listo">criterio de listo del kit de proyecto</a>. Lo que marques queda solo en este navegador.</p>
+<p class="nota">Cada sala es una regla del banco, con 5 personas como máximo. Tu grupo entra entero a la sala de su regla. Si tu proyecto es otro (la voz, el móvil, tu caso), elige la regla que más se le parece: lo que practiques hoy (las técnicas y el triage) es lo mismo que harás con tu caso, y a las 7:12 tu lámina 4 puede ser de tu propio proyecto. Lo que escribas queda solo en este navegador.</p>
 <p class="criterio"><b>{a_html(FRASE_CHAT)}</b></p>
 </div>
 </section>'''
@@ -247,12 +246,12 @@ def seccion_ficha():
 <p class="frase-grande" style="margin:0">«{a_html(FRASE_GANCHO)}»</p>
 </div>
 <div class="card">
-<div class="meta"><span class="chip">{hora('Ficha de las tres cajas')}</span><span class="chip">las tres cajas</span></div>
+<div class="meta"><span class="chip">{hora('Mírame')}</span><span class="chip">las tres cajas</span></div>
 <h2>¿Sistema, script <span class="acc">o ambiente?</span></h2>
 <table class="apilar cajas"><thead><tr><th>La caja</th><th>Qué es</th><th>Cómo se ve el mensaje</th><th>A quién va el ticket</th></tr></thead><tbody>{cajas}</tbody></table>
 <p class="frase-grande">«{a_html(FRASE_REGLA)}»</p>
 </div>
-<div class="card ficha-card"><div class="meta"><span class="chip">ficha · {hora('Ficha de las tres cajas')}</span></div>
+<div class="card ficha-card"><div class="meta"><span class="chip">ficha · para repasar</span></div>
 <h2>{e(FICHA["titulo"])}</h2>
 <div class="ficha">{ficha_html}</div></div>
 </section>'''
@@ -261,28 +260,71 @@ def seccion_ficha():
 def seccion_en_que_caja():
     return f'''<section id="en-que-caja">
 <div class="card c-lav">
-<p class="paso">comprobación · {hora('Ficha de las tres cajas')}</p>
+<p class="paso">comprobación · {hora('Mírame')}</p>
 <h2>¿En qué caja va? <span class="acc">Solo con el mensaje</span></h2>
 <div class="meta">{A_LA_VEZ}</div>
-<p>Tres letras en el chat, en orden, al mismo tiempo. Las respuestas, cuando el instructor lo diga.</p>
+<p>Tres rojos de verdad, de hoy. Tres letras en el chat, en orden, al mismo tiempo. Las respuestas, cuando el instructor lo diga.</p>
 {preguntas('enque', EN_QUE_CAJA)}
 </div>
 </section>'''
 
 
 def seccion_mirame():
+    filas = ''.join(f'<tr><td data-k="Qué"><b>{a_html(q)}</b></td><td data-k="Dónde">{a_html(c)}</td><td data-k="Qué se ve">{a_html(v)}</td></tr>'
+                    for q, c, v in MIRAME)
+    ejemplos = ''.join(f'<li>{e(x)}</li>' for x in MAPEO['ejemplos'])
+    dudas = ''.join(f'<li>{e(x)}</li>' for x in MAPEO['preguntas'])
+    return f'''<section id="mirame">
+<div class="card">
+<h2>Mírame · <span class="acc">el borrador, reescrito y ejecutado</span></h2>
+<div class="meta"><span class="chip">mírame · {hora('Mírame')} · 7 min</span><span class="chip">en el ejecutor, sin instalar</span></div>
+<table class="apilar"><thead><tr><th>Qué</th><th>Dónde</th><th>Qué se ve</th></tr></thead><tbody>{filas}</tbody></table>
+<p><a class="boton" href="{EJECUTOR}">Abrir el ejecutor de Gherkin</a></p>
+</div>
+<div class="card c-lav" id="mapeo">
+<p class="paso">antes de escribir filas · el mapa de ejemplos</p>
+<h3 style="margin-top:0">La regla, sus ejemplos y sus preguntas</h3>
+<div class="grid3 mapeo">
+<div class="tarjeta-mapa t-regla"><p class="paso">la regla</p><p>{e(MAPEO["regla"])}</p></div>
+<div class="tarjeta-mapa t-ejemplos"><p class="paso">los ejemplos (una fila cada uno)</p><ul class="lista">{ejemplos}</ul></div>
+<div class="tarjeta-mapa t-preguntas"><p class="paso">las preguntas (lo que la regla no dice)</p><ul class="lista">{dudas}</ul></div>
+</div>
+<p class="nota">Una pregunta sin respuesta no se adivina en el escenario: se le pregunta a negocio. En la sala, si su regla no dice algo, escríbanlo como pregunta.</p>
+</div>
+</section>'''
+
+
+def seccion_trampas():
+    trampas = ''.join(f'<tr><td data-k="La trampa"><b>{n}. {a_html(t)}</b></td><td data-k="Cómo se ve">{a_html(v)}</td><td data-k="El arreglo">{a_html(a)}</td></tr>'
+                      for n, (t, v, a) in enumerate(TRAMPAS, 1))
+    tecnicas = ''.join(f'<tr><td data-k="La técnica" class="pieza"><b>{a_html(t)}</b></td><td data-k="Qué fila sale">{a_html(x)}</td></tr>' for t, x in TECNICAS)
+    return f'''<section id="trampas">
+<div class="card c-peach">
+<h2>La tarjeta de trampas · <span class="acc">revísenla antes de ejecutar</span></h2>
+<div class="meta"><span class="chip">en la sala</span><span class="chip">salieron de los debates de la S8</span></div>
+<table class="apilar"><thead><tr><th>La trampa</th><th>Cómo se ve</th><th>El arreglo</th></tr></thead><tbody>{trampas}</tbody></table>
+</div>
+<div class="card">
+<p class="paso">una técnica por fila · la columna «tecnica» de su Esquema</p>
+<table class="apilar"><thead><tr><th>La técnica</th><th>Qué fila sale</th></tr></thead><tbody>{tecnicas}</tbody></table>
+</div>
+</section>'''
+
+
+def seccion_repaso():
     flaky = prueba('flaky ·')
     filas = ''.join(f'<tr><td data-k="Qué"><b>{a_html(q)}</b></td><td data-k="El comando">{a_html(c)}</td><td data-k="Qué se ve">{a_html(v)}</td></tr>'
-                    for q, c, v in MIRAME)
+                    for q, c, v in REPASO)
     una = ''.join(f'<tr><td data-k="La pieza" class="pieza">{a_html(p)}</td><td data-k="En una línea">{a_html(t)}</td></tr>' for p, t in UNA_LINEA)
     fuentes = ''.join(f'<li>{a_html(f)} <a class="nota" href="https://{u}">({e(u)})</a></li>' for f, u in FUENTES_FRASES)
     intentos = ''.join(f'<a class="boton blanco chico" href="{TRIAGE_PAGES}traces/flaky-intento{i}.zip" download>Zip del intento {i}</a>' for i in (1, 2))
-    return f'''<section id="mirame">
+    return f'''<section id="repaso">
 <div class="card">
-<h2>Mírame · <span class="acc">el trace, la red y el flaky</span></h2>
-<div class="meta"><span class="chip">mírame · {hora('Mírame')} · 10 min</span><span class="chip">lo corre el instructor</span></div>
+<h2>Para repasar · <span class="acc">el trace, la red y el flaky</span></h2>
+<div class="meta"><span class="chip">no se hace en clase</span><span class="chip">{hora('CI y flaky')} · una captura</span></div>
+<p>En clase el triage se hace sobre <b>sus</b> rojos, en el ejecutor. Aquí quedan cuatro rojos de código (Playwright) con su trace, para repasar a su ritmo.</p>
 <table class="apilar"><thead><tr><th>Qué</th><th>El comando</th><th>Qué se ve</th></tr></thead><tbody>{filas}</tbody></table>
-<p class="nota">En Windows va con <code>npx.cmd</code> y <code>npm.cmd</code>. Si no puedes instalar, todo lo que se ve aquí está en el reporte publicado y en las capturas de abajo.</p>
+<p class="nota">En Windows va con <code>npx.cmd</code> y <code>npm.cmd</code>. Si no puedes instalar, todo está en el reporte publicado y en las capturas.</p>
 </div>
 <div class="grid2">
 <div class="card c-yel"><p class="paso">el reporte del triage</p>{capturas('reporte', numeradas=False)}
@@ -313,7 +355,6 @@ def seccion_sin_instalar():
 
 def tarjeta_rojo(r):
     n = r['n']
-    salas = ' y '.join(SALAS_DE[n])
     if n == 3:
         p = prueba('rojo 3 ·')
         enlaces = (f'<p class="sin-trace"><b>No hay trace.</b> La configuración falló al cargar, en el segundo cero: no se abrió el navegador. '
@@ -332,7 +373,7 @@ def tarjeta_rojo(r):
               f'<dl><dt>Cómo se provocó</dt><dd>{a_html(r["como"])}</dd><dt>La evidencia</dt><dd>{a_html(r["evidencia"])}</dd>'
               f'<dt>Lo que se aprende</dt><dd>{a_html(r["aprende"])}</dd></dl></div>')
     return f'''<article class="card rojo" id="rojo-{n}" aria-labelledby="rojo-{n}-t">
-<div class="meta"><span class="chip rojo-n">rojo {n}</span><span class="chip">lo ven: {e(salas)}</span></div>
+<div class="meta"><span class="chip rojo-n">rojo {n}</span><span class="chip">repaso</span></div>
 <h3 id="rojo-{n}-t" style="margin-top:4px">{e(r["titulo"])}</h3>
 <p class="paso">el mensaje{" · la consola" if n == 3 else ""}</p>
 {codigo(MENSAJE[n])}
@@ -346,41 +387,48 @@ def tarjeta_rojo(r):
 def seccion_rojos():
     return f'''<section id="rojos">
 <div class="card c-lav">
-<h2>Los 4 rojos · <span class="acc">la evidencia real</span></h2>
-<p>Cuatro pruebas que fallan a propósito en <code>tests/triage-s09/</code>. De cada una: el mensaje tal como salió, las capturas numeradas y su trace. <b>La caja va escondida</b>: primero la deciden en la sala, después la revelan.</p>
-<p class="nota">{a_html(SALAS_NOTA)}</p>
+<h2>Los 4 rojos de código · <span class="acc">para repasar</span></h2>
+<p>Cuatro pruebas de Playwright que fallan a propósito en <code>tests/triage-s09/</code>. De cada una: el mensaje tal como salió, las capturas numeradas y su trace. <b>La caja va escondida</b>: decídanla y después revélenla.</p>
 </div>
 {"".join(tarjeta_rojo(r) for r in ROJOS)}
 </section>'''
 
 
-def panel_sala(sala, ns):
-    sid = sala.split()[-1]
-    filas = ''
-    for n in ns:
-        opciones = '<option value="">caja…</option>' + ''.join(f'<option value="{c}">{c}</option>' for c in ('sistema', 'script', 'ambiente'))
-        filas += (f'<div class="linea-rojo" data-rojo="{n}"><p class="paso"><a href="#rojo-{n}">rojo {n} · {e(POR_N[n]["titulo"])}</a></p>'
-                  f'<div class="rescate"><label>Caja <select id="c-{sid}-{n}" data-campo="caja">{opciones}</select></label>'
-                  f'<label class="ancho2">Evidencia <input id="v-{sid}-{n}" data-campo="evidencia" type="text" autocomplete="off" placeholder="{e(PISTA_SALA)}"></label></div>'
-                  f'<p class="linea-chat" data-linea></p>'
-                  f'<p><button type="button" class="grande" data-copiar-rojo="{n}">Copiar el rojo {n}</button><span class="ok" aria-live="polite"></span></p></div>')
-    return (f'<div class="sala-panel" data-sala="{sid}" hidden><h3 style="margin-top:0">{e(sala)} · rojos {" y ".join(str(n) for n in ns)}</h3>{filas}'
-            f'<p><button type="button" data-copiar-sala>Copiar los dos (para el chat principal)</button><span class="ok" aria-live="polite"></span></p></div>')
+def panel_sala(sa):
+    n = sa['n']
+    opciones = '<option value="">caja…</option>' + ''.join(f'<option value="{c}">{c}</option>' for c in ('sistema', 'script', 'ambiente'))
+    num = lambda campo, et: f'<label>{et} <input data-campo="{campo}" type="number" min="0" inputmode="numeric" autocomplete="off"></label>'
+    return (f'<div class="sala-panel" data-sala="{n}" hidden><h3 style="margin-top:0">Sala {n} · {e(sa["nombre"])}</h3>'
+            f'<div class="rescate tres">{num("escenarios", "Escenarios")}{num("verdes", "En verde")}{num("rojos", "En rojo")}</div>'
+            f'<div class="rescate"><label>Un rojo de sus filas (CP) <input data-campo="cp" type="text" placeholder="CP-1__" autocomplete="off"></label>'
+            f'<label>Caja <select data-campo="caja">{opciones}</select></label>'
+            f'<label class="ancho">Evidencia <input data-campo="evidencia" type="text" autocomplete="off" placeholder="{e(PISTA_SALA)}"></label></div>'
+            f'<p class="linea-chat" data-linea></p>'
+            f'<p><button type="button" class="grande" data-copiar-sala>Copiar la línea</button><span class="ok" aria-live="polite"></span></p></div>')
 
 
 def seccion_salas():
-    filas = ''.join(f'<tr><td data-k="Sala"><b>{e(s)}</b></td><td data-k="Rojos">' + ' · '.join(f'<a href="#rojo-{n}">rojo {n}</a>' for n in ns) + '</td></tr>'
-                    for s, ns in SALAS)
-    opciones = ''.join(f'<option value="{s.split()[-1]}">{e(s)} · rojos {" y ".join(str(n) for n in ns)}</option>' for s, ns in SALAS)
+    filas = ''.join(f'<tr><td data-k="Sala"><b>Sala {sa["n"]}</b></td><td data-k="La regla"><b>{e(sa["nombre"])}</b><br>{a_html(sa["regla"])}</td>'
+                    f'<td data-k="Arranque en el ejecutor">«Sala {sa["n"]} · {e(sa["nombre"])}» ({e(sa["cps"])}) · rojo sembrado: <b>{e(sa["rojo"])}</b></td>'
+                    f'<td data-k="El reto">{a_html(sa["reto"])}</td></tr>' for sa in SALAS)
+    opciones = ''.join(f'<option value="{sa["n"]}">Sala {sa["n"]} · {e(sa["nombre"])}</option>' for sa in SALAS)
+    pasos = ''.join(f'<li>{x}</li>' for x in [
+        f'Abran el <a href="{EJECUTOR}">ejecutor</a>, elijan <b>«S9 · Las salas»</b> → su sala, y <b>Ejecutar</b>. Lean la regla en los comentarios de arriba.',
+        '<b>Calentamiento (5 min):</b> clasifiquen el <b>rojo sembrado</b> (¿sistema, script o ambiente?) y arréglenlo.',
+        'Revisen la <a href="#trampas">tarjeta de trampas</a>. <b>Cada persona escribe al menos una fila</b> (es su CP), con su técnica. <b>Antes de ejecutar</b>, digan qué esperan.',
+        '<b>El reto de su regla</b> (la última columna de la tabla): escriban la fila que lo prueba.',
+        'Ejecuten. Cada rojo de <b>sus</b> filas: ¿se equivocaron ustedes (script) o el banco (sistema)? Si es del banco, es <b>su hallazgo</b>.',
+        '<b>Copiar el reporte</b> → péguenlo en el chat de la sala. Y la línea de abajo, con un rojo de sus filas, en el chat principal.'])
     return f'''<section id="salas">
 <div class="card c-cyan">
-<h2>Las salas · <span class="acc">dos rojos cada una</span></h2>
-<div class="meta"><span class="chip">salas {hora('Salas, 15 min')} · 15 min</span><span class="chip">aleatorias</span></div>
+<h2>Las salas · <span class="acc">una regla cada una</span></h2>
+<div class="meta"><span class="chip">salas {hora('Salas por regla')} · 38 min</span><span class="chip">por regla, con su grupo</span></div>
+<table class="apilar salas"><thead><tr><th>Sala</th><th>La regla</th><th>Arranque en el ejecutor</th><th>El reto</th></tr></thead><tbody>{filas}</tbody></table>
+<p class="nota">{a_html(SALAS_NOTA)}</p>
+<ol class="lista pasos-sala">{pasos}</ol>
 <div class="grid2">
-<div><table class="apilar salas"><thead><tr><th>Sala</th><th>Rojos</th></tr></thead><tbody>{filas}</tbody></table>
-<p class="nota">{a_html(SALAS_NOTA)}</p></div>
-<div><p class="paso">los roles</p><p style="margin-top:0">{a_html(ROLES_SALA)}</p>
-<ul class="lista nota"><li>{a_html(ANUNCIO_8)}</li><li>{a_html(ANUNCIO_12)}</li></ul></div>
+<div><p class="paso">los roles</p><p style="margin-top:0">{a_html(ROLES_SALA)}</p></div>
+<div><p class="paso">los anuncios</p><ul class="lista nota"><li>{a_html(ANUNCIO_1)}</li><li>{a_html(ANUNCIO_2)}</li></ul></div>
 </div>
 <p class="criterio">{a_html(CRITERIO_SALA)}</p>
 </div>
@@ -388,8 +436,8 @@ def seccion_salas():
 <p class="paso">la línea pegable</p>
 <p class="linea-chat molde">{e(LINEA_SALA)}</p>
 <p><label for="s-sala"><b>Mi sala:</b></label> <select id="s-sala" class="cp-sel">{opciones}</select></p>
-<p class="nota">Lo que escriban se guarda solo en este navegador, un borrador por sala: cambiar de sala no borra el de otra.</p>
-{"".join(panel_sala(s, ns) for s, ns in SALAS)}
+<p class="nota">Lo que escriban se guarda solo en este navegador, un borrador por sala.</p>
+{"".join(panel_sala(sa) for sa in SALAS)}
 <p class="nota" id="estado-sala" aria-live="polite"></p>
 </div>
 </section>'''
@@ -399,20 +447,20 @@ def seccion_proyecto():
     opciones = '<option value="">caja…</option>' + ''.join(f'<option value="{c}">{c}</option>' for c in ('sistema', 'script', 'ambiente'))
     return f'''<section id="proyecto">
 <div class="card c-peach">
-<h2>Tu proyecto · <span class="acc">una falla provocada y clasificada</span></h2>
-<div class="meta"><span class="chip">{hora('Tu proyecto')} · 20 min fijos · en la sala principal</span></div>
+<h2>Su rojo · <span class="acc">clasificado y en su lámina</span></h2>
+<div class="meta"><span class="chip">{hora('Su rojo y su lámina')} · 18 min · en las mismas salas</span></div>
 <p class="frase-grande">{a_html(PROYECTO_S9)}</p>
 <div class="rescate">
 <label>Mi CP <input id="p-cp" type="text" placeholder="CP-104" autocomplete="off"></label>
 <label>Caja <select id="p-caja">{opciones}</select></label>
-<label class="ancho">La falla <input id="p-falla" type="text" placeholder="qué cambiaste o rompiste a propósito" autocomplete="off"></label>
-<label class="ancho">La evidencia <input id="p-evidencia" type="text" placeholder="la línea del trace, de la consola o la regla" autocomplete="off"></label>
+<label class="ancho">La falla <input id="p-falla" type="text" placeholder="qué esperaban y qué salió" autocomplete="off"></label>
+<label class="ancho">La evidencia <input id="p-evidencia" type="text" placeholder="el esperado contra el obtenido, y la regla" autocomplete="off"></label>
 </div>
 <p class="paso" style="margin-top:12px">así queda en el chat</p>
 <p class="linea-chat" id="proyecto-linea"></p>
 <p>{boton_copiar("copiar-proyecto", "Copiar mi línea")}</p>
-<p class="criterio"><b>Vía de especificador.</b> {a_html(PROYECTO_ESPECIFICADOR)}</p>
-<p><a class="boton" href="{LAMINAS}">Abrir la plantilla de láminas (la lámina 4 es tu falla)</a><a class="boton blanco" href="{ACTIVIDADES_S8}#revisor">Tu tabla de la S8 en el revisor</a></p>
+<p class="criterio"><b>Otro proyecto.</b> {a_html(PROYECTO_ESPECIFICADOR)}</p>
+<p><a class="boton" href="{LAMINAS}">Abrir la plantilla de láminas (la lámina 4 es tu falla)</a><a class="boton blanco" href="{EJECUTOR}">El ejecutor</a></p>
 </div>
 </section>'''
 
@@ -483,10 +531,10 @@ def seccion_cierre():
 </div>
 <div class="card">
 <h2>Cierre</h2>
-<div class="meta"><span class="chip">{hora('CI en una captura')}</span></div>
+<div class="meta"><span class="chip">{hora('CI y flaky')}</span></div>
 <p>{a_html(CI_FRASE)}</p>
 <p class="frase-grande">{a_html(FRASE_CIERRE)}</p>
-<p class="nota">En el repo: la ficha de hoy en <a href="{REPO}/blob/main/docs/triage.md"><code>docs/triage.md</code></a>, los rojos en <code>tests/triage-s09/</code> y el registro de la corrida en <code>src/soporte/registro.ts</code>.</p>
+<p class="nota">En el repo: la ficha de hoy en <a href="{REPO}/blob/main/docs/triage.md"><code>docs/triage.md</code></a>, la firma con tarjeta en <code>especificaciones/firma-coordenadas.feature</code>, los arranques de las salas en <code>laboratorio/generar/s09_salas/</code> y los rojos de código en <code>tests/triage-s09/</code>.</p>
 </div>
 </section>'''
 
@@ -543,6 +591,12 @@ td.pieza { width:12em; white-space:nowrap; } @media (max-width:820px) { td.pieza
 .crono .reloj { font:400 clamp(56px,10vw,96px)/1 var(--f-display); margin:10px 0; font-variant-numeric:tabular-nums; color:var(--ink); }
 .crono.poco .reloj { color:var(--bad); } .crono.fin { background:var(--peach); }
 .crono-modo button[aria-pressed="true"] { background:var(--morado-osc); color:#fff; }
+.rescate.tres { grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:10px; }
+@media (max-width:640px) { .rescate.tres { grid-template-columns:minmax(0,1fr); } }
+.grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; } @media (max-width:820px) { .grid3 { grid-template-columns:minmax(0,1fr); } }
+.tarjeta-mapa { border:2px solid var(--ink); border-radius:10px; padding:8px 12px; min-width:0; }
+.tarjeta-mapa p:last-child { margin-bottom:0; } .t-regla { background:var(--yellow); } .t-ejemplos { background:var(--lime); } .t-preguntas { background:var(--peach); }
+ol.pasos-sala li { margin:6px 0; } table.salas td:first-child, table.salas th:first-child { white-space:nowrap; width:5em; } #trampas td:first-child { width:16em; } @media (max-width:820px) { #trampas td:first-child { width:auto; } }
 ol.tarjeta { padding-left:22px; font:400 clamp(17px,2.2vw,20px)/1.4 var(--f-display); } ol.tarjeta li { margin:8px 0; }
 """
 
@@ -613,69 +667,44 @@ JS = """
   function llenar(molde, valores) { var i = 0; return molde.replace(/___/g, function () { var v = (valores[i++] || '').trim(); return v || '___'; }); }
 
   // ---------- La línea de llegada ----------
-  var modo = document.getElementById('l-modo'), con = document.getElementById('l-con'), conCaja = document.getElementById('l-con-caja');
-  var faltas = document.querySelectorAll('input.falta'), lineaLlegada = document.getElementById('llegada-linea');
+  var lGrupo = document.getElementById('l-grupo'), lSala = document.getElementById('l-sala'), lineaLlegada = document.getElementById('llegada-linea');
   function armarLlegada() {
-    conCaja.hidden = modo.value !== 'equipo';
-    var quien = modo.value === 'individual' ? 'individual' : modo.value === 'equipo' ? 'en equipo con ' + (con.value.trim() || '___') : '___';
-    var marcadas = []; faltas.forEach(function (c) { if (c.checked) marcadas.push(c.value); });
-    var molde = DATOS.llegada.replace(/individual o en equipo con ___/, '@@');
-    return llenar(molde, [marcadas.join(', ')]).replace('@@', quien);
+    if (lSala.value === 'sin grupo') return 'sin grupo';
+    return llenar(DATOS.llegada, [lGrupo.value, lSala.value]);
   }
-  function pintarLlegada() {
-    lineaLlegada.textContent = armarLlegada();
-    var marcadas = []; faltas.forEach(function (c) { if (c.checked) marcadas.push(c.value); });
-    guardar('s9-llegada', JSON.stringify({ modo: modo.value, con: con.value, faltan: marcadas }));
-  }
-  var ll = leerJSON('s9-llegada');
-  if (ll) { modo.value = ll.modo || ''; con.value = ll.con || ''; faltas.forEach(function (c) { c.checked = (ll.faltan || []).indexOf(c.value) > -1; }); }
-  [modo, con].forEach(function (c) { c.addEventListener('input', pintarLlegada); c.addEventListener('change', pintarLlegada); });
-  faltas.forEach(function (c) { c.addEventListener('change', pintarLlegada); });
+  function pintarLlegada() { lineaLlegada.textContent = armarLlegada(); guardar('s9-llegada-v2', JSON.stringify({ grupo: lGrupo.value, sala: lSala.value })); }
+  var ll = leerJSON('s9-llegada-v2');
+  if (ll) { lGrupo.value = ll.grupo || ''; lSala.value = ll.sala || ''; }
+  [lGrupo, lSala].forEach(function (c) { c.addEventListener('input', pintarLlegada); c.addEventListener('change', pintarLlegada); });
   lineaLlegada.textContent = armarLlegada();
   document.getElementById('copiar-llegada').addEventListener('click', function () { copiar(armarLlegada(), document.getElementById('copiar-llegada-ok')); });
 
-  // ---------- Las salas: un borrador por sala (s9-sala-1, s9-sala-2…) ----------
+  // ---------- Las salas: un borrador por sala (s9-sala-v2-1…) ----------
   var selSala = document.getElementById('s-sala'), estadoSala = document.getElementById('estado-sala');
-  function clave(s) { return 's9-sala-' + s; }
-  function lineaDe(sala, fila) {
-    var n = fila.getAttribute('data-rojo');
-    var caja = fila.querySelector('[data-campo="caja"]').value, ev = fila.querySelector('[data-campo="evidencia"]').value;
-    return llenar(DATOS.moldeSala.replace('Sala X', 'Sala ' + sala).replace('rojo N', 'rojo ' + n), [caja, ev]);
-  }
+  var CAMPOS = ['escenarios', 'verdes', 'rojos', 'cp', 'caja', 'evidencia'];
+  function clave(s) { return 's9-sala-v2-' + s; }
   function panel(s) { return document.querySelector('.sala-panel[data-sala="' + s + '"]'); }
-  function pintarSala(s) { panel(s).querySelectorAll('.linea-rojo').forEach(function (f) { f.querySelector('[data-linea]').textContent = lineaDe(s, f); }); }
-  function guardarSala(s) {
-    var b = {};
-    panel(s).querySelectorAll('.linea-rojo').forEach(function (f) {
-      b[f.getAttribute('data-rojo')] = { caja: f.querySelector('[data-campo="caja"]').value, evidencia: f.querySelector('[data-campo="evidencia"]').value };
-    });
-    guardar(clave(s), JSON.stringify(b));
+  function valores(p) { return CAMPOS.map(function (c) { return p.querySelector('[data-campo="' + c + '"]').value; }); }
+  function lineaDe(s) {
+    var v = valores(panel(s)); var cp = (v[3] || '').trim().toUpperCase().replace(/^CP-?/, '');
+    v[3] = cp; return llenar(DATOS.moldeSala.replace('Sala X', 'Sala ' + s), v);
   }
   document.querySelectorAll('.sala-panel').forEach(function (p) {
-    var s = p.getAttribute('data-sala'), b = leerJSON(clave(s)) || {};
-    p.querySelectorAll('.linea-rojo').forEach(function (f) {
-      var d = b[f.getAttribute('data-rojo')] || {};
-      f.querySelector('[data-campo="caja"]').value = d.caja || '';
-      f.querySelector('[data-campo="evidencia"]').value = d.evidencia || '';
-      f.querySelectorAll('[data-campo]').forEach(function (c) {
-        var cambio = function () { pintarSala(s); guardarSala(s); };
-        c.addEventListener('input', cambio); c.addEventListener('change', cambio);
-      });
-      f.querySelector('[data-copiar-rojo]').addEventListener('click', function (ev) { copiar(lineaDe(s, f), ev.currentTarget.nextElementSibling); });
+    var s = p.getAttribute('data-sala'), b = leerJSON(clave(s)) || [];
+    CAMPOS.forEach(function (c, i) {
+      var campo = p.querySelector('[data-campo="' + c + '"]'); campo.value = b[i] || '';
+      var cambio = function () { p.querySelector('[data-linea]').textContent = lineaDe(s); guardar(clave(s), JSON.stringify(valores(p))); };
+      campo.addEventListener('input', cambio); campo.addEventListener('change', cambio);
     });
-    p.querySelector('[data-copiar-sala]').addEventListener('click', function (ev) {
-      var lineas = []; p.querySelectorAll('.linea-rojo').forEach(function (f) { lineas.push(lineaDe(s, f)); });
-      copiar(lineas.join('\\n'), ev.currentTarget.nextElementSibling);
-    });
-    pintarSala(s);
+    p.querySelector('[data-linea]').textContent = lineaDe(s);
+    p.querySelector('[data-copiar-sala]').addEventListener('click', function (ev) { copiar(lineaDe(s), ev.currentTarget.nextElementSibling); });
   });
   function abrirSala(s) {
     document.querySelectorAll('.sala-panel').forEach(function (p) { p.hidden = p.getAttribute('data-sala') !== s; });
-    guardar('s9-sala', s);
-    var b = leerJSON(clave(s)), algo = b && Object.keys(b).some(function (k) { return b[k].caja || b[k].evidencia; });
-    estadoSala.textContent = (algo ? 'Su borrador de la Sala ' : 'La Sala ') + s + ': rojos ' + DATOS.salas[s].join(' y ') + '.';
+    guardar('s9-sala-v2', s);
+    estadoSala.textContent = 'Sala ' + s + ': ' + DATOS.salas[s] + '.';
   }
-  var salaGuardada = recuperar('s9-sala');
+  var salaGuardada = recuperar('s9-sala-v2');
   if (salaGuardada && DATOS.salas[salaGuardada]) selSala.value = salaGuardada;
   selSala.addEventListener('change', function () { abrirSala(selSala.value); });
   abrirSala(selSala.value);
@@ -750,17 +779,17 @@ JS = """
 """
 
 NAV = ''.join(f'<a href="#{a}">{t}</a>' for a, t in [
-    ('llegada', 'Llegada'), ('ficha', 'Las tres cajas'), ('en-que-caja', '¿En qué caja?'), ('mirame', 'Mírame'), ('sin-instalar', 'Sin instalar'),
-    ('rojos', 'Los 4 rojos'), ('salas', 'Salas'), ('proyecto', 'Tu proyecto'), ('modelo', 'El modelo'), ('ensayo', 'Ensayo'),
-    ('boleto', 'Boleto'), ('laminas', 'Láminas S10')]) + f'<a href="{CPS_PAGINA}" style="background:var(--neon)">📋 Los CP</a>'
+    ('llegada', 'Llegada'), ('ficha', 'Las tres cajas'), ('mirame', 'Mírame'), ('en-que-caja', '¿En qué caja?'), ('salas', 'Salas'),
+    ('trampas', 'Trampas'), ('proyecto', 'Su rojo'), ('modelo', 'El modelo'), ('ensayo', 'Ensayo'),
+    ('boleto', 'Boleto'), ('laminas', 'Láminas S10'), ('repaso', 'Repaso')]) + f'<a href="{EJECUTOR}" style="background:var(--neon)">▶ El ejecutor</a>'
 
-ENLACES = [('Los CP del curso', CPS_PAGINA, ''), ('Reporte del triage', REPORTE_TRIAGE, ' blanco'), ('Plantilla de láminas', LAMINAS, ' blanco'),
+ENLACES = [('El ejecutor de Gherkin', EJECUTOR, ''), ('Plantilla de láminas', LAMINAS, ' blanco'), ('Reporte del triage (repaso)', REPORTE_TRIAGE, ' blanco'),
            ('Kit de proyecto', PROYECTO, ' blanco'), ('Actividades S8', ACTIVIDADES_S8, ' blanco'), ('Guía de estudio', GUIA, ' blanco')]
 enlaces_html = ''.join(f'<a class="boton{c}" href="{u}">{t}</a>' for t, u, c in ENLACES)
 
 DATOS = json.dumps({
     'llegada': MOLDE_LLEGADA, 'moldeSala': MOLDE_SALA, 'moldeProyecto': MOLDE_PROYECTO,
-    'salas': {s.split()[-1]: ns for s, ns in SALAS},
+    'salas': {str(sa['n']): sa['nombre'] for sa in SALAS},
 }, ensure_ascii=False).replace('</', '<\\/')
 
 
@@ -777,7 +806,7 @@ def construir():
 <body>
 <div class="wrap">
 <div class="knot-bar"><span><img src="{LOGO}" alt="">knot academy × accenture</span><small>Bootcamp QA &amp; Automatización · S9 · {e(TEMA)}</small></div>
-<h1>¿Rojo del <span class="acc">sistema</span>, del <span class="acc">script</span> o del <span class="acc">ambiente</span>?</h1>
+<h1>Tus casos, <span class="acc">tus rojos</span>: ¿sistema, script o ambiente?</h1>
 <p class="idea">{a_html(IDEA_FUERZA)}</p>
 <div class="card c-lime objetivo"><b class="k">Objetivo de hoy</b> <span class="frase-grande" style="margin:0">{a_html(OBJETIVO)}</span></div>
 <div class="card c-cyan">
@@ -789,16 +818,18 @@ def construir():
 
 {seccion_llegada()}
 {seccion_ficha()}
-{seccion_en_que_caja()}
 {seccion_mirame()}
-{seccion_sin_instalar()}
-{seccion_rojos()}
+{seccion_en_que_caja()}
 {seccion_salas()}
+{seccion_trampas()}
 {seccion_proyecto()}
 {seccion_modelo()}
 {seccion_ensayo()}
 {seccion_boleto()}
 {seccion_cierre()}
+{seccion_repaso()}
+{seccion_sin_instalar()}
+{seccion_rojos()}
 <p class="nota">Página de práctica del Bootcamp QA · Knot Academy, generada con <code>laboratorio/generar/generar_actividades_s9.py</code>. No carga nada de internet salvo las fuentes. Los datos son de práctica: nunca escriban aquí datos, pantallas ni casos del banco. Lo que escriban queda solo en este navegador.</p>
 </div>
 <dialog class="visor" id="visor" aria-labelledby="visor-pie">
@@ -838,22 +869,26 @@ def markdown():
     md += [f'| **{et}** | {FICHA[k]} |' for k, et in FILAS]
     md += ['', '## Las tres cajas', '', '| La caja | Qué es | Cómo se ve el mensaje | A quién va el ticket |', '|---|---|---|---|']
     md += [f'| **{c}** | {q} | {v} | {t} |' for c, q, v, t in CAJAS]
-    md += ['', '## Los 4 rojos', '']
+    md += ['', '## Los 4 rojos de código (repaso)', '']
     for r in ROJOS:
         n = r['n']
         md += [f'### Rojo {n} · {r["titulo"]} · caja: **{r["caja"]}**', '',
                '```', MENSAJE[n], '```', '',
                f'- **Cómo se provoca.** {r["como"]}',
                f'- **La evidencia.** {r["evidencia"]}',
-               f'- **Lo que se aprende.** {r["aprende"]}',
-               f'- **Lo ven:** {" y ".join(SALAS_DE[n])}.']
+               f'- **Lo que se aprende.** {r["aprende"]}']
         capt = ' · '.join(f'[{rot}]({TRIAGE_PAGES}capturas/{nom})' for nom, rot, _ in CAPTURAS[n])
         md += [f'- **Capturas:** {capt}' + ('' if n == 3 else f' · [el trace]({TRIAGE_PAGES}traces/rojo{n}.zip) (zip, para trace.playwright.dev)'), '']
-    md += ['## Las salas', '', SALAS_NOTA, '', '| Sala | Rojos |', '|---|---|']
-    md += [f'| {s} | {" y ".join(str(n) for n in ns)} |' for s, ns in SALAS]
-    md += ['', f'La línea pegable: `{LINEA_SALA}`', '', ROLES_SALA, '',
-           '## El mírame', '', '| Qué | El comando | Qué se ve |', '|---|---|---|']
+    md += ['## Las salas de la clase (por regla, en el ejecutor)', '', SALAS_NOTA, '', '| Sala | La regla | Arranque | El reto |', '|---|---|---|---|']
+    md += [f'| {sa["n"]} · {sa["nombre"]} | {sa["regla"]} | {sa["cps"]} (rojo sembrado: {sa["rojo"]}) | {sa["reto"]} |' for sa in SALAS]
+    md += ['', f'La línea pegable: `{LINEA_SALA}`', '', ROLES_SALA, '', '## La tarjeta de trampas', '', '| La trampa | Cómo se ve | El arreglo |', '|---|---|---|']
+    md += [f'| {t} | {v} | {a} |' for t, v, a in TRAMPAS]
+    md += ['', '## Una técnica por fila', '', '| La técnica | Qué fila sale |', '|---|---|']
+    md += [f'| {t} | {x} |' for t, x in TECNICAS]
+    md += ['', '## El mírame (en el ejecutor)', '', '| Qué | Dónde | Qué se ve |', '|---|---|---|']
     md += [f'| {q} | {c} | {v} |' for q, c, v in MIRAME]
+    md += ['', '## Repaso: los rojos de código, el trace y el flaky', '', '| Qué | El comando | Qué se ve |', '|---|---|---|']
+    md += [f'| {q} | {c} | {v} |' for q, c, v in REPASO]
     md += ['', f'> {FRASE_FLAKY}', '', '## En una línea', '', '| La pieza | En una línea |', '|---|---|']
     md += [f'| {p} | {t} |' for p, t in UNA_LINEA]
     md += ['', '## Las frases y de dónde salen', '']

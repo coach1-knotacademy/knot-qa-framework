@@ -8,6 +8,8 @@ const crypto = require('crypto');
 const { calcularGmf, validarTransferencia, validarRecarga, hacerRecarga, RECARGA_CON_CODIGO } = require('./reglas');
 // Reglas nuevas (proyecto Gherkin): solo agregadas. Ver el final de reglas.js.
 const { revisarCodigoDeIngreso, validarReglasNuevasDeTransferencia, registrarTransferencia, inscribirBeneficiario, moverReloj, minutosDelReloj, horaLegible } = require('./reglas');
+// Regla nueva (e), S9: firma con tarjeta de coordenadas (opt-in por sesión).
+const { activarFirma, pedirFirma, revisarFirma, tarjetaDeCoordenadas } = require('./reglas');
 
 const PUERTO = Number(process.env.PUERTO_DEMO || 4000);
 // S6 · Con REDISENO=1, Recargas sale rediseñada para todos: "desarrollo publicó el rediseño".
@@ -113,18 +115,26 @@ async function api(req, res, url) {
 
   if (req.method === 'POST' && url.pathname === '/api/transferencias') {
     const { origen, destino, monto } = (await leerJson(req)) || {};
-    const cuenta = sesion.cuentas.find((c) => c.numero === origen);
-    if (!cuenta) return responder(res, 400, { error: 'La cuenta de origen no existe' });
-    const error = validarTransferencia({ origen, destino, monto, saldo: cuenta.saldo });
-    if (error) return responder(res, 400, { error });
-    // Reglas nuevas (b) y (c), DESPUÉS de las de siempre: beneficiario en espera y tope diario.
-    const nueva = validarReglasNuevasDeTransferencia(sesion, { destino: String(destino), monto });
-    if (nueva) return responder(res, 400, { error: nueva });
-    const gmf = calcularGmf(monto);
-    cuenta.saldo -= cuenta.tipo === 'Corriente' ? monto : monto + gmf;
-    // Regla nueva (d): pasada la hora de corte agrega «programada» y su mensaje; antes del corte la respuesta es la de siempre.
-    const corte = registrarTransferencia(sesion, monto);
-    return responder(res, 201, { comprobante: crypto.randomInt(100000, 1000000), monto, gmf, total: monto + gmf, saldo: cuenta.saldo, ...corte });
+    const { estado, datos } = transferir(sesion, { origen, destino, monto }, true);
+    return responder(res, estado, datos);
+  }
+
+  // Regla nueva (e): la firma de una transferencia que pidió coordenada. { idFirma, valor }.
+  if (req.method === 'POST' && url.pathname === '/api/transferencias/firmar') {
+    const { rechazo, transferencia } = revisarFirma(sesion, (await leerJson(req)) || {});
+    if (rechazo) return responder(res, rechazo.estado, rechazo.datos);
+    const { estado, datos } = transferir(sesion, transferencia, false);
+    return responder(res, estado, datos);
+  }
+
+  // Ambiente de pruebas (e): esta sesión firma sus transferencias de más de $200.000 con tarjeta de coordenadas.
+  if (req.method === 'POST' && url.pathname === '/api/pruebas/firma') {
+    const { estado, datos } = activarFirma(sesion);
+    return responder(res, estado, datos);
+  }
+  // Ambiente de pruebas (e): la tarjeta de coordenadas de práctica (como el buzón de SMS: el «archivo» del tester).
+  if (req.method === 'GET' && url.pathname === '/api/pruebas/tarjeta') {
+    return responder(res, 200, tarjetaDeCoordenadas());
   }
 
   // Regla nueva (c): inscribir un beneficiario. Se le puede transferir 30 minutos después (del reloj de pruebas).
@@ -164,6 +174,30 @@ async function api(req, res, url) {
   }
 
   return responder(res, 404, { error: 'No existe' });
+}
+
+/**
+ * La transferencia, con todas sus reglas en orden: las de siempre, las nuevas (b) y (c), la firma (e) y la hora de corte (d).
+ * conFirma: false cuando ya se firmó (POST /api/transferencias/firmar): las reglas se revisan otra vez, la firma no.
+ */
+function transferir(sesion, { origen, destino, monto }, conFirma) {
+  const cuenta = sesion.cuentas.find((c) => c.numero === origen);
+  if (!cuenta) return { estado: 400, datos: { error: 'La cuenta de origen no existe' } };
+  const error = validarTransferencia({ origen, destino, monto, saldo: cuenta.saldo });
+  if (error) return { estado: 400, datos: { error } };
+  // Reglas nuevas (b) y (c), DESPUÉS de las de siempre: beneficiario en espera y tope diario.
+  const nueva = validarReglasNuevasDeTransferencia(sesion, { destino: String(destino), monto });
+  if (nueva) return { estado: 400, datos: { error: nueva } };
+  // Regla nueva (e): si la sesión firma con tarjeta y el monto pasa de $200.000, el banco pide una coordenada.
+  if (conFirma) {
+    const firma = pedirFirma(sesion, { origen, destino, monto }, Math.random);
+    if (firma) return firma;
+  }
+  const gmf = calcularGmf(monto);
+  cuenta.saldo -= cuenta.tipo === 'Corriente' ? monto : monto + gmf;
+  // Regla nueva (d): pasada la hora de corte agrega «programada» y su mensaje; antes del corte la respuesta es la de siempre.
+  const corte = registrarTransferencia(sesion, monto);
+  return { estado: 201, datos: { comprobante: crypto.randomInt(100000, 1000000), monto, gmf, total: monto + gmf, saldo: cuenta.saldo, ...corte } };
 }
 
 function recargar(res, sesion, recarga) {

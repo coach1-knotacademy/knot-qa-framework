@@ -34,6 +34,9 @@ interface Banco {
   confirmarRecarga(idDesafio: string, codigo: string): Promise<Respuesta>;
   inscribirBeneficiario(cuenta: string): Promise<Respuesta>;
   moverReloj(cambio: { hora?: string; minutos?: number }): Promise<Respuesta>;
+  activarFirma(): Promise<Respuesta>;
+  tarjeta(): Promise<Respuesta>;
+  firmar(idFirma: string, valor: string): Promise<Respuesta>;
 }
 interface PasoDelCaso { palabra: string; tipo: string; texto: string; textoCompleto: string; linea: number }
 interface Caso { titulo: string; id: string | null; etiquetas: string[]; linea: number; pasos: PasoDelCaso[]; pendiente: string | null }
@@ -83,6 +86,9 @@ function bancoDesde(cliente: ClienteBanco): Banco {
     confirmarRecarga: (idDesafio, codigo) => cliente.confirmarRecarga(idDesafio, codigo),
     inscribirBeneficiario: (cuenta) => cliente.inscribirBeneficiario(cuenta),
     moverReloj: (cambio) => cliente.moverReloj(cambio),
+    activarFirma: () => cliente.activarFirma(),
+    tarjeta: () => cliente.tarjeta(),
+    firmar: (idFirma, valor) => cliente.firmar(idFirma, valor),
   };
 }
 

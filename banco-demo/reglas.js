@@ -158,6 +158,83 @@ function registrarTransferencia(sesion, monto) {
   return ahora % 1440 >= HORA_DE_CORTE ? { programada: true, mensaje: MENSAJE_HORA_DE_CORTE } : {};
 }
 
+// (e) Firma con tarjeta de coordenadas (S9, dic.). Muchos bancos firman las transferencias altas con una tarjeta:
+// una tabla fija de valores (A1 … H8). El BANCO elige qué coordenada pide en cada transferencia; el cliente escribe
+// el valor que su tarjeta tiene en esa casilla. Es OPT-IN: solo la usa la sesión que la activa (POST /api/pruebas/firma),
+// así ninguna transferencia de antes cambia («hoy ya transfirió», el tope diario y la hora de corte siguen igual).
+const COLUMNAS_TARJETA = 'ABCDEFGH';
+const FILAS_TARJETA = 8;
+const UMBRAL_FIRMA = 200000; // es «más de», como el código de las recargas: $200.000 justos no piden firma
+const INTENTOS_DE_FIRMA = 3;
+const MENSAJE_COORDENADA_INCORRECTA = 'Coordenada incorrecta';
+const MENSAJE_FORMATO_COORDENADA = 'El valor de la coordenada tiene 3 dígitos';
+const MENSAJE_TARJETA_BLOQUEADA = 'Superaste los 3 intentos con la tarjeta de coordenadas. Por seguridad la bloqueamos: comunícate con la línea de atención';
+const MENSAJE_SIN_FIRMA_PENDIENTE = 'No hay una transferencia esperando la firma';
+
+/** La tarjeta de pruebas: 64 valores fijos de 3 dígitos, todos distintos (37 y 900 no tienen divisores comunes). */
+function tarjetaDeCoordenadas() {
+  const tarjeta = {};
+  for (let c = 0; c < COLUMNAS_TARJETA.length; c++) {
+    for (let f = 1; f <= FILAS_TARJETA; f++) {
+      const i = c * FILAS_TARJETA + (f - 1);
+      tarjeta[COLUMNAS_TARJETA[c] + f] = String(((i * 37 + 113) % 900) + 100);
+    }
+  }
+  return tarjeta;
+}
+
+/** El ambiente de pruebas activa la firma para esta sesión (como el buzón de SMS o el reloj de pruebas). */
+function activarFirma(sesion) {
+  sesion.firma = { activa: true, fallidos: 0, bloqueada: false, pendiente: null };
+  return { estado: 200, datos: { firma: 'tarjeta de coordenadas', pideFirmaDesde: UMBRAL_FIRMA + 1 } };
+}
+
+/**
+ * Se llama en la transferencia DESPUÉS de todas las validaciones y ANTES de descontar.
+ * Devuelve null si no hace falta firma (sesión sin tarjeta, o monto de $200.000 o menos), o la respuesta:
+ * 202 con la coordenada que eligió el banco, o 423 si la tarjeta ya está bloqueada. aleatorio(): un número de 0 a 1.
+ */
+function pedirFirma(sesion, transferencia, aleatorio) {
+  const firma = sesion.firma;
+  if (!firma || !firma.activa || transferencia.monto <= UMBRAL_FIRMA) return null;
+  if (firma.bloqueada) return { estado: 423, datos: { error: MENSAJE_TARJETA_BLOQUEADA } };
+  const total = COLUMNAS_TARJETA.length * FILAS_TARJETA;
+  const i = Math.min(total - 1, Math.floor(aleatorio() * total));
+  const coordenada = COLUMNAS_TARJETA[Math.floor(i / FILAS_TARJETA)] + ((i % FILAS_TARJETA) + 1);
+  const idFirma = String(Math.floor(100000 + aleatorio() * 900000));
+  firma.pendiente = { idFirma, coordenada, transferencia };
+  return { estado: 202, datos: { idFirma, coordenada, requiereFirma: true } };
+}
+
+/**
+ * Revisa el valor que escribió el cliente. Devuelve { rechazo } (y cuenta el intento si el formato es válido)
+ * o { transferencia } para hacerla. El formato inválido no cuenta como intento. Al tercer valor equivocado,
+ * la tarjeta queda bloqueada para la sesión: ni el valor correcto la desbloquea.
+ */
+function revisarFirma(sesion, { idFirma, valor } = {}) {
+  const firma = sesion.firma;
+  const pendiente = firma && firma.pendiente;
+  if (!pendiente || pendiente.idFirma !== String(idFirma)) return { rechazo: { estado: 400, datos: { error: MENSAJE_SIN_FIRMA_PENDIENTE } } };
+  if (firma.bloqueada) return { rechazo: { estado: 423, datos: { error: MENSAJE_TARJETA_BLOQUEADA } } };
+  if (!/^\d{3}$/.test(String(valor ?? ''))) return { rechazo: { estado: 400, datos: { error: MENSAJE_FORMATO_COORDENADA } } };
+  if (tarjetaDeCoordenadas()[pendiente.coordenada] === String(valor)) {
+    firma.fallidos = 0;
+    firma.pendiente = null;
+    return { transferencia: pendiente.transferencia };
+  }
+  firma.fallidos += 1;
+  if (firma.fallidos >= INTENTOS_DE_FIRMA) {
+    firma.bloqueada = true;
+    return { rechazo: { estado: 423, datos: { error: MENSAJE_TARJETA_BLOQUEADA } } };
+  }
+  return { rechazo: { estado: 401, datos: { error: MENSAJE_COORDENADA_INCORRECTA } } };
+}
+
+Object.assign(module.exports, {
+  COLUMNAS_TARJETA, FILAS_TARJETA, UMBRAL_FIRMA, INTENTOS_DE_FIRMA, MENSAJE_COORDENADA_INCORRECTA, MENSAJE_FORMATO_COORDENADA,
+  MENSAJE_TARJETA_BLOQUEADA, MENSAJE_SIN_FIRMA_PENDIENTE, tarjetaDeCoordenadas, activarFirma, pedirFirma, revisarFirma,
+});
+
 Object.assign(module.exports, {
   INTENTOS_DEL_CODIGO, MENSAJE_CODIGO_BLOQUEADO, revisarCodigoDeIngreso,
   HORA_INICIAL_DEL_RELOJ, minutosDelReloj, horaLegible, moverReloj,

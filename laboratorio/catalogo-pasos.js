@@ -15,6 +15,7 @@
  *   login(usuario, clave) · otp(idDesafio, codigo) · leerCodigo(usuario) → el último código del buzón (texto)
  *   cuentas() · transferir(origen, destino, monto) · recargar({ operador, numero, monto }) · confirmarRecarga(idDesafio, codigo)
  *   inscribirBeneficiario(cuenta) · moverReloj({ hora: '20:15' } | { minutos: 30 }) · claveDe(usuario) → la clave de práctica
+ *   activarFirma() · tarjeta() → la tarjeta de coordenadas de práctica · firmar(idFirma, valor)   (S9: firma con tarjeta)
  *
  * El texto lo lee el revisor (laboratorio/revisor-escenarios.js, su función leer()): el revisor y el ejecutor
  * leen el .feature de la misma manera. «Y» y «Pero» toman el tipo del paso anterior.
@@ -36,6 +37,7 @@
   const MAXIMO_SIN_CODIGO = 50000; // fabricaDeRecargas.hastaHaberRecargado: de a $50.000, ninguna pide código
   const CODIGO_EQUIVOCADO = '000000'; // los códigos del banco van de 100000 a 999999: este nunca es el correcto
   const ETIQUETA_DEL_CODIGO = 'Código de seguridad'; // lo que ve el cliente en la pantalla de Recargas
+  const VALOR_EQUIVOCADO = '000'; // los valores de la tarjeta van de 100 a 999: este nunca es el correcto
 
   /** 150000 → «$150.000». El punto cada tres cifras, a mano: sale igual en cualquier equipo (como pesos() de la fábrica). */
   const pesos = (n) => '$' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -106,7 +108,7 @@
 
   // ───────────── Lo que los pasos comparten en un escenario (el «mundo» de Cucumber) ─────────────
   function nuevoMundo(banco) {
-    return { banco, usuario: null, nombre: '', ultima: null, desafioDeIngreso: null, desafioDeRecarga: null, sesion: false };
+    return { banco, usuario: null, nombre: '', ultima: null, desafioDeIngreso: null, desafioDeRecarga: null, firmaPendiente: null, sesion: false };
   }
 
   const usuarioDe = (nombre) => {
@@ -152,6 +154,7 @@
     if (!u) return '(todavía no hizo nada)';
     if (u.datos && u.datos.error) return u.datos.error;
     if (u.datos && u.datos.mensaje) return u.datos.mensaje;
+    if (u.estado === 202 && u.datos && u.datos.coordenada) return `(sin mensaje: el banco pidió la coordenada ${u.datos.coordenada} de la tarjeta)`;
     if (u.estado === 202) return `(sin mensaje: el banco pidió el «${ETIQUETA_DEL_CODIGO}»)`;
     if (u.operacion === 'ingreso' && u.estado === 200) return u.datos.token ? `(sin mensaje: entró al banco como ${u.datos.nombre})` : '(sin mensaje: el banco aceptó el usuario y envió el código por SMS)';
     if (u.estado === 201) return `(sin mensaje: el banco aceptó la ${u.operacion}, comprobante ${u.datos.comprobante})`;
@@ -179,6 +182,23 @@
     const origen = CUENTAS[String(producto || 'Ahorros').toLowerCase()];
     const r = await m.banco.transferir(origen, cuenta, monto);
     m.ultima = { operacion: 'transferencia', estado: r.estado, datos: r.datos };
+    m.firmaPendiente = r.estado === 202 && r.datos.idFirma ? { idFirma: r.datos.idFirma, coordenada: r.datos.coordenada } : null;
+  }
+
+  /** S9 · firma la transferencia que pidió coordenada, con el valor que se le pase (o el de la tarjeta, si valor es null). */
+  async function firmar(m, valor) {
+    exigirSesion(m);
+    if (!m.firmaPendiente) fallar('No hay una transferencia esperando la firma: la transferencia anterior no pidió coordenada', 'una transferencia de más de $200.000 con tarjeta de coordenadas', mensajeObtenido(m.ultima));
+    const r = await m.banco.firmar(m.firmaPendiente.idFirma, valor);
+    m.ultima = { operacion: 'transferencia', estado: r.estado, datos: r.datos };
+    if (r.estado === 201) m.firmaPendiente = null;
+  }
+
+  /** S9 · la tarjeta de práctica, del ambiente de pruebas (como el buzón de SMS). */
+  async function tarjetaDe(m) {
+    const r = await m.banco.tarjeta();
+    if (r.estado !== 200) fallar('El ambiente de pruebas no entregó la tarjeta de coordenadas', 'la tarjeta', `${r.estado} · ${(r.datos && r.datos.error) || ''}`);
+    return r.datos;
   }
 
   async function escribirCodigo(m, codigo) {
@@ -231,7 +251,9 @@
       ejemplo: 'Y hoy ya transfirió $1.300.000',
       async ejecutar(m, a) {
         exigirSesion(m);
-        const r = await m.banco.transferir(CUENTAS.ahorros, DESTINO_DE_PRUEBA, a.monto);
+        let r = await m.banco.transferir(CUENTAS.ahorros, DESTINO_DE_PRUEBA, a.monto);
+        // Con tarjeta de coordenadas, lo que «ya transfirió» quedó firmado bien: se firma con el valor de la tarjeta.
+        if (r.estado === 202 && r.datos.idFirma) r = await m.banco.firmar(r.datos.idFirma, (await tarjetaDe(m))[r.datos.coordenada]);
         if (r.estado !== 201) fallar(`No se pudo preparar «hoy ya transfirió ${pesos(a.monto)}»`, 'transferencia hecha (201)', `${r.estado} · ${r.datos.error || ''}`);
       },
     },
@@ -268,6 +290,19 @@
         const r = await m.banco.inscribirBeneficiario(a.cuenta);
         if (r.estado !== 201) fallar(`No se pudo inscribir la cuenta ${a.cuenta}`, 'beneficiario inscrito (201)', `${r.estado} · ${r.datos.error || ''}`);
         if (a.numero) await m.banco.moverReloj({ minutos: a.numero });
+      },
+    },
+    {
+      id: 'firma-con-tarjeta', tipo: 'dado', grupo: 'Firma con tarjeta de coordenadas',
+      patrones: ['que {usuario} tiene la sesión abierta y firma sus transferencias con tarjeta de coordenadas', '[que ]firma sus transferencias con tarjeta de coordenadas'],
+      descripcion: 'El ambiente de pruebas activa la firma con tarjeta de coordenadas en esta sesión: desde ahí, toda transferencia de más de $200.000 pide una coordenada. La coordenada la elige el banco, no el escenario.',
+      ejemplo: 'Y firma sus transferencias con tarjeta de coordenadas',
+      ejemplos: ['Dado que Ana tiene la sesión abierta y firma sus transferencias con tarjeta de coordenadas'],
+      async ejecutar(m, a) {
+        if (a.usuario) await abrirSesion(m, a.usuario);
+        exigirSesion(m);
+        const r = await m.banco.activarFirma();
+        if (r.estado !== 200) fallar('El ambiente de pruebas no activó la tarjeta de coordenadas', 'firma con tarjeta (200)', `${r.estado} · ${(r.datos && r.datos.error) || ''}`);
       },
     },
 
@@ -314,6 +349,43 @@
       ejemplo: 'Cuando transfiere $100.000 desde Ahorros a la cuenta 2000000001',
       ejemplos: ['Cuando transfiere $100.000 a la cuenta 2000000001'],
       async ejecutar(m, a) { await transferir(m, a.monto, a.cuenta, a.producto); },
+    },
+    {
+      id: 'firma-bien', tipo: 'cuando', grupo: 'Firma con tarjeta de coordenadas',
+      patrones: ['firma con la coordenada que le pidió el banco'],
+      descripcion: 'Lee qué coordenada pidió el banco (por ejemplo C5), busca su valor en la tarjeta de práctica y firma la transferencia con ese valor.',
+      ejemplo: 'Y firma con la coordenada que le pidió el banco',
+      async ejecutar(m) {
+        if (!m.firmaPendiente) return firmar(m, '');
+        await firmar(m, (await tarjetaDe(m))[m.firmaPendiente.coordenada]);
+      },
+    },
+    {
+      id: 'firma-otra', tipo: 'cuando', grupo: 'Firma con tarjeta de coordenadas',
+      patrones: ['firma con el valor de otra coordenada de su tarjeta'],
+      descripcion: 'Firma con un valor que SÍ está en su tarjeta, pero de otra casilla (no la que pidió el banco). Es el error típico del cliente que lee mal la fila.',
+      ejemplo: 'Y firma con el valor de otra coordenada de su tarjeta',
+      async ejecutar(m) {
+        if (!m.firmaPendiente) return firmar(m, '');
+        const tarjeta = await tarjetaDe(m);
+        const otra = Object.keys(tarjeta).find((c) => c !== m.firmaPendiente.coordenada);
+        await firmar(m, tarjeta[otra]);
+      },
+    },
+    {
+      id: 'firma-mal', tipo: 'cuando', grupo: 'Firma con tarjeta de coordenadas',
+      patrones: ['firma {numero} veces con un valor equivocado', 'firma con un valor equivocado'],
+      descripcion: 'Firma con un valor de 3 dígitos que no está en la tarjeta (una o varias veces). Al tercero, el banco bloquea la tarjeta.',
+      ejemplo: 'Y firma 3 veces con un valor equivocado',
+      ejemplos: ['Y firma con un valor equivocado'],
+      async ejecutar(m, a) { for (let i = 0; i < (a.numero || 1); i++) await firmar(m, VALOR_EQUIVOCADO); },
+    },
+    {
+      id: 'firma-valor', tipo: 'cuando', grupo: 'Firma con tarjeta de coordenadas',
+      patrones: ['firma con el valor {texto}'],
+      descripcion: 'Firma con ese valor exacto, tal cual (sirve para el formato: «12», «ABC»). Ojo: si escribes un valor que sí está en la tarjeta, una de cada 64 veces coincide con la coordenada que pidió el banco: es una prueba flaky.',
+      ejemplo: 'Y firma con el valor «12»',
+      async ejecutar(m, a) { await firmar(m, a.texto); },
     },
     {
       id: 'inscribe', tipo: 'cuando', grupo: 'Beneficiarios',
@@ -396,7 +468,7 @@
       ejemplo: 'Entonces el banco le pide el «Código de seguridad»',
       async ejecutar(m, a) {
         if (a.texto !== ETIQUETA_DEL_CODIGO) fallar(`El banco pide el «${ETIQUETA_DEL_CODIGO}»: así se llama en la pantalla`, ETIQUETA_DEL_CODIGO, a.texto);
-        if (!m.ultima || m.ultima.estado !== 202) fallar('El banco no pidió el código', `el «${ETIQUETA_DEL_CODIGO}»`, mensajeObtenido(m.ultima));
+        if (!m.ultima || m.ultima.estado !== 202 || m.ultima.operacion !== 'recarga') fallar('El banco no pidió el código', `el «${ETIQUETA_DEL_CODIGO}»`, mensajeObtenido(m.ultima));
       },
     },
     {
@@ -405,7 +477,27 @@
       descripcion: 'La última recarga no quedó esperando el código de seguridad.',
       ejemplo: 'Y el banco no le pide el «Código de seguridad»',
       async ejecutar(m) {
-        if (m.ultima && m.ultima.estado === 202) fallar('El banco sí pidió el código', 'sin código', `el «${ETIQUETA_DEL_CODIGO}»`);
+        if (m.ultima && m.ultima.estado === 202 && m.ultima.operacion === 'recarga') fallar('El banco sí pidió el código', 'sin código', `el «${ETIQUETA_DEL_CODIGO}»`);
+      },
+    },
+    {
+      id: 'pide-coordenada', tipo: 'entonces', grupo: 'Firma con tarjeta de coordenadas',
+      patrones: ['el banco le pide una coordenada de su tarjeta'],
+      descripcion: 'La última transferencia quedó esperando la firma: el banco pidió una coordenada (cuál, lo decide el banco).',
+      ejemplo: 'Entonces el banco le pide una coordenada de su tarjeta',
+      async ejecutar(m) {
+        const u = m.ultima;
+        if (!u || u.operacion !== 'transferencia' || u.estado !== 202 || !u.datos.coordenada) fallar('El banco no pidió coordenada', 'una coordenada de la tarjeta', mensajeObtenido(u));
+      },
+    },
+    {
+      id: 'no-pide-coordenada', tipo: 'entonces', grupo: 'Firma con tarjeta de coordenadas',
+      patrones: ['el banco no le pide la coordenada'],
+      descripcion: 'La última transferencia no quedó esperando firma (por ejemplo, $200.000 o menos).',
+      ejemplo: 'Entonces el banco no le pide la coordenada',
+      async ejecutar(m) {
+        const u = m.ultima;
+        if (u && u.estado === 202 && u.datos && u.datos.coordenada) fallar('El banco sí pidió coordenada', 'sin coordenada', `la coordenada ${u.datos.coordenada}`);
       },
     },
     {
@@ -675,6 +767,9 @@
       confirmarRecarga: (idDesafio, codigo) => post('/api/recargas/confirmar', { idDesafio, codigo }),
       inscribirBeneficiario: (cuenta) => post('/api/beneficiarios', { cuenta }),
       moverReloj: (cambio) => post('/api/pruebas/reloj', cambio),
+      activarFirma: () => post('/api/pruebas/firma', {}),
+      tarjeta: () => api('/api/pruebas/tarjeta'),
+      firmar: (idFirma, valor) => post('/api/transferencias/firmar', { idFirma, valor }),
     };
   }
 

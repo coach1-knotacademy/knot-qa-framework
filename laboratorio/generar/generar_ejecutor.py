@@ -62,6 +62,12 @@ def con_caracteristica(titulo, cuerpo):
 
 
 EJEMPLOS = []
+# S9: un arranque por sala (la fila 1 en verde y un rojo sembrado para clasificar). Van primero: es lo de la clase.
+for _id, _nombre, _archivo in [('s9-sala1', 'Sala 1 · Recargas (CP-140, CP-141)', 'sala1-recargas.feature'),
+                               ('s9-sala2', 'Sala 2 · Transferencias y saldo (CP-150 a CP-152)', 'sala2-transferencias.feature'),
+                               ('s9-sala3', 'Sala 3 · Ingreso y código de seguridad (CP-160, CP-161)', 'sala3-ingreso.feature'),
+                               ('s9-sala4', 'Sala 4 · Firma con tarjeta de coordenadas (CP-170, CP-171)', 'sala4-firma.feature')]:
+    EJEMPLOS.append({'id': _id, 'grupo': 'S9 · Las salas: arranca aquí', 'nombre': _nombre, 'texto': leer('laboratorio/generar/s09_salas/' + _archivo)})
 for s in SALAS:
     EJEMPLOS.append({'id': f's8-{s["id"]}', 'grupo': 'S8 · Las salas (Esquemas con Ejemplos)',
                      'nombre': f'{s["sala"]} · {s["id"]} · {s["titulo"]}', 'texto': con_caracteristica(s['titulo'], s['solucion'])})
@@ -71,6 +77,8 @@ EJEMPLOS.append({'id': 's7', 'grupo': 'S7 · Los CP en Gherkin', 'nombre': 'CP-1
                  'texto': leer('laboratorio/generar/s07_solucion/especificaciones/recargas.feature')})
 EJEMPLOS.append({'id': 'reglas', 'grupo': 'Reglas nuevas del Banco Demo', 'nombre': 'Bloqueo del código, tope diario, beneficiario y hora de corte',
                  'texto': leer('especificaciones/reglas-nuevas.feature')})
+EJEMPLOS.append({'id': 'firma', 'grupo': 'Reglas nuevas del Banco Demo', 'nombre': 'Firma con tarjeta de coordenadas (CP-130 a CP-136)',
+                 'texto': leer('especificaciones/firma-coordenadas.feature')})
 EJEMPLOS.append({'id': 'inventado', 'grupo': 'Para practicar', 'nombre': 'Un paso que no está en el catálogo',
                  'texto': con_caracteristica('Un paso inventado', """@CP-101
 Escenario: Una recarga normal, escrita con un paso que no está en el catálogo

@@ -56,12 +56,13 @@ Ninguna regla, mensaje, monto ni bug sembrado de antes cambia. Todo lo nuevo viv
 | **Tope diario de transferencias**: $1.500.000 en total, sumando Ahorros y Corriente. Es «más de»: llegar justo a $1.500.000 pasa. Ninguna transferencia sola cambia de resultado, porque el tope solo se alcanza sumando varias. Se revisa después de las reglas de siempre. | `Superaste el tope diario de transferencias ($1.500.000)` |
 | **Beneficiario nuevo**: una cuenta inscrita (`POST /api/beneficiarios`) recibe transferencias 30 minutos después. Las cuentas que no se inscriben siguen como antes. | Al inscribir: `Beneficiario inscrito: podrás transferirle en 30 minutos` · Antes de tiempo: `Beneficiario nuevo: podrás transferirle 30 minutos después de inscribirlo` · Otros: `La cuenta del beneficiario debe tener 10 dígitos`, `No puedes inscribir una cuenta tuya como beneficiario`, `Esa cuenta ya está inscrita` |
 | **Hora de corte**: desde las 8:00 p. m. la transferencia no se rechaza. Sale hoy de la cuenta, llega al destino el siguiente día hábil y la respuesta trae `programada: true` y el mensaje. Antes del corte, la respuesta es la de siempre. | `Pasó la hora de corte (8:00 p. m.): la transferencia se aplica el siguiente día hábil` |
+| **Firma con tarjeta de coordenadas** (S9). Es *opt-in*: solo la sesión que la activa («firma sus transferencias con tarjeta de coordenadas»). Con ella, toda transferencia de **más de $200.000** pide una coordenada (A1 a H8) **que elige el banco**: responde 202 con `idFirma` y `coordenada`, y no descuenta nada hasta firmar (`POST /api/transferencias/firmar`). El valor tiene 3 dígitos; el formato inválido **no** cuenta como intento. Al **tercer** valor equivocado la tarjeta queda bloqueada para la sesión: ni el valor correcto la desbloquea, y las transferencias de $200.000 o menos siguen pasando. Las reglas de siempre (saldo, tope diario, beneficiario) se revisan **antes** de pedir la firma. La tarjeta de práctica sale del ambiente de pruebas (`GET /api/pruebas/tarjeta`), como el buzón de SMS. Escenarios: `especificaciones/firma-coordenadas.feature` (CP-130 a CP-136). | `Coordenada incorrecta` · `El valor de la coordenada tiene 3 dígitos` · `Superaste los 3 intentos con la tarjeta de coordenadas. Por seguridad la bloqueamos: comunícate con la línea de atención` · `No hay una transferencia esperando la firma` |
 
 **El reloj de pruebas.** Cada sesión tiene su reloj, que arranca a las **10:00 a. m.** y nunca lee la hora del computador. Así un escenario da lo mismo de día que de noche. Se mueve con `POST /api/pruebas/reloj`, con `{ "hora": "20:15" }` o con `{ "minutos": 30 }`. Es un endpoint del ambiente de pruebas, como el buzón de SMS. En Gherkin: «Y son las 8:15 p. m.» y «Cuando pasan 30 minutos».
 
 La pantalla de Transferir no muestra «programada»: la regla está en la API. Que la pantalla no avise también es algo que se puede reportar.
 
-## El catálogo (23 pasos)
+## El catálogo (30 pasos)
 
 Los parámetros:
 
@@ -102,6 +103,16 @@ Los parámetros:
 | Entonces | `el banco no le pide el {texto}` | Y el banco no le pide el «Código de seguridad» |
 | Entonces | `su saldo de {producto} (queda\|sigue) en {monto}` | Y su saldo de Ahorros queda en $1.490.000 |
 | Entonces | `entra al banco y ve su nombre {texto}` | Entonces entra al banco y ve su nombre «Ana Pérez» |
+| Dado | `que {usuario} tiene la sesión abierta y firma sus transferencias con tarjeta de coordenadas` · `[que ]firma sus transferencias con tarjeta de coordenadas` | Y firma sus transferencias con tarjeta de coordenadas |
+| Cuando | `firma con la coordenada que le pidió el banco` | Y firma con la coordenada que le pidió el banco |
+| Cuando | `firma con el valor de otra coordenada de su tarjeta` | Y firma con el valor de otra coordenada de su tarjeta |
+| Cuando | `firma {numero} veces con un valor equivocado` · `firma con un valor equivocado` | Y firma 3 veces con un valor equivocado |
+| Cuando | `firma con el valor {texto}` | Y firma con el valor «12» |
+| Entonces | `el banco le pide una coordenada de su tarjeta` | Entonces el banco le pide una coordenada de su tarjeta |
+| Entonces | `el banco no le pide la coordenada` | Entonces el banco no le pide la coordenada |
+
+**Firma con tarjeta: por qué la coordenada no va en la tabla.** En la vida real la elige el banco en cada transferencia; si el escenario la fija («autorizando con la coordenada A4»), la prueba describe algo que el cliente no controla. El paso lee la coordenada de la respuesta y busca su valor en la tarjeta de práctica. **Una trampa:** «firma con el valor «213»» (es el valor de A1) con un valor que sí está en la tarjeta acierta 1 de cada 64 veces: es una prueba *flaky* (pasa o falla según la coordenada que salga). Para valores equivocados se usa «firma con un valor equivocado».
+- **Una transferencia que pasa no trae mensaje:** se comprueba con «ve el comprobante «Transferencia exitosa»». «Ve el mensaje «Transferencia exitosa»» sale rojo siempre (el ejecutor dice «sin mensaje: el banco aceptó la transferencia…»).
 
 - «Ve el mensaje» compara letra por letra lo último que el banco le dijo al cliente: el error, o el aviso de una operación que sí pasó (por ejemplo, la hora de corte).
 - «Ve el comprobante» busca el texto en el comprobante tal como lo pinta la pantalla. Para una recarga: «Recarga exitosa», «Claro · 3001234567», «Valor: $10.000». Para una transferencia: «Transferencia exitosa», «Monto: …», «4x1000: …», «Total debitado: …».
