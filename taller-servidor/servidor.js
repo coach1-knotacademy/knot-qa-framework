@@ -186,7 +186,7 @@ function crearManejadorTaller({ store, env, Anthropic, ahora = () => Date.now() 
     if (ruta === '/tablero' && metodo === 'GET') {
       if (quien.rol !== 'instructor') return [403, { error: 'El tablero es del instructor' }];
       const filas = [];
-      for (const e of EQUIPOS) {
+      for (const e of EQUIPOS.filter((x) => x.id !== 'invitado')) { // el invitado es solo local (demo de clase)
         const { repo } = await leerRepo(e.id);
         const reales = await leerReales(e.id);
         const ia = (await store.get(`ia/${e.id}/${hoy()}`, { type: 'json' })) || { usadas: 0 };

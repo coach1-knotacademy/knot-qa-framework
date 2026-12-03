@@ -681,7 +681,7 @@ pre{font:12.5px/1.5 Consolas,"Cascadia Mono",monospace;background:#1f2331;color:
       t.appendChild(tr);
     });
     caja.appendChild(t);
-    caja.appendChild(el('p', 'nota', `Actualizado: ${new Date().toLocaleTimeString('es-CO')}. Lo que cada equipo ve es lo mismo que ves aquí al abrir su rama (en solo lectura).`));
+    caja.appendChild(el('p', 'nota', `Actualizado a las ${new Date().toLocaleTimeString('es-CO')}. Lo que cada equipo ve es lo mismo que ves aquí al abrir su rama (en solo lectura).`));
   }
   async function verRamaDe(id) {
     const e = DATOS.equipos.find((x) => x.id === id);

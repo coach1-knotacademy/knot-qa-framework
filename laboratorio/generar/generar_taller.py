@@ -167,6 +167,16 @@ Característica: Recargas a celular (demo del taller)
     }],
 }
 
+# Los equipos 3 a 6 (Banco Demo) arrancan con un CP de ejemplo en su rango, en verde, para modificar.
+for _e in EQUIPOS:
+    if _e['sistema'] == 'banco-demo' and _e['id'] != 'invitado':
+        _id = _e['rango'][0]
+        SEMILLAS[_e['id']] = [{
+            'autor': 'Instructor', 'fecha': '2026-12-03T20:00:00-05:00',
+            'mensaje': f'v1 · un CP de partida (CP-{_id}): cámbienlo por el suyo',
+            'texto': SEMILLAS['invitado'][0]['texto'].replace('demo del taller', 'punto de partida').replace('@CP-950', f'@CP-{_id}'),
+        }]
+
 # ---------- Lo que se incrusta ----------
 REVISOR_JS = leer('laboratorio/revisor-escenarios.js')
 CATALOGO_JS = leer('laboratorio/catalogo-pasos.js')
