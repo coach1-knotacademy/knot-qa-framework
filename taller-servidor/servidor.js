@@ -46,6 +46,21 @@ Reglas del curso que respetas siempre:
 Responde SOLO con el JSON pedido, sin texto antes ni después.`;
 
 const PLANTILLAS = {
+  // El ayudante de pistas (el que usa la página): no es un chat; lee lo que el equipo escribió y su último pipeline.
+  pistas: {
+    nombre: 'Ayudante de pistas',
+    instruccion: `Lee el .feature y el último resultado del pipeline. Elige UN solo tema: el más importante ahora, en este orden:
+1) lo que impide ejecutar (palabras clave, IDs, pasos no definidos);
+2) un rojo que hay que entender y clasificar (sistema, script o ambiente);
+3) un oráculo débil (un Entonces sin dato exacto, un saldo sin valor de partida);
+4) casos que faltan (bordes, negativos, particiones).
+Sobre ese tema da 3 pistas graduadas:
+- nivel 1: una pregunta que hace pensar, sin decir la respuesta;
+- nivel 2: dónde mirar (la línea o el paso del catálogo que sirve);
+- nivel 3: casi la respuesta, pero NUNCA el escenario corregido: como mucho un fragmento de una línea.
+Di también, en una frase, algo que el equipo hizo bien. No reescribas el escenario ni des la solución completa.`,
+    formato: '{"tema":string,"bien":string,"pistas":[{"nivel":1,"texto":string},{"nivel":2,"texto":string},{"nivel":3,"texto":string}]}',
+  },
   revisar: {
     nombre: 'Revisa mi Gherkin',
     instruccion: 'Revisa el .feature como lo haría un líder de QA exigente. Da como máximo 5 hallazgos, los más importantes primero. Para cada uno: la línea, qué pasa y una propuesta concreta (una línea de Gherkin cuando aplique, usando pasos del catálogo). Termina con una pregunta que haga pensar al equipo.',
@@ -71,7 +86,7 @@ function crearManejadorTaller({ store, env, Anthropic, ahora = () => Date.now() 
   const TOKEN_CI = env.TALLER_TOKEN_CI || '';
   const ORIGENES = String(env.TALLER_ORIGENES || 'https://coach1-knotacademy.github.io').split(',').map((s) => s.trim()).filter(Boolean);
   const MODELO = env.TALLER_MODELO_IA || 'claude-opus-5-5';
-  const TOPE_IA = Number(env.TALLER_IA_TOPE_EQUIPO_DIA || 40);
+  const TOPE_IA = Number(env.TALLER_IA_TOPE_EQUIPO_DIA || 60);
   const vetadosHash = { sal: '', hashes: VETADOS.map((v) => crypto.createHash('sha256').update(G.palabras(String(v)).join(' ')).digest('hex')) };
   const hoy = () => new Date(ahora()).toISOString().slice(0, 10);
   let cliente = null;
@@ -243,17 +258,7 @@ function crearManejadorTaller({ store, env, Anthropic, ahora = () => Date.now() 
       const claveIa = `ia/${quien.equipo}/${hoy()}`;
       const uso = (await store.get(claveIa, { type: 'json' })) || { usadas: 0, tokens: 0 };
       if (uso.usadas >= TOPE_IA) return [429, { error: `Tu equipo ya usó las ${TOPE_IA} consultas de hoy. Mañana hay más` }];
-      const eq = equipoDe(quien.equipo);
-      const cat = catalogoDe(eq.sistema);
-      const lista = cat.listar().map((x) => `${x.tipo} ${x.patrones[0]}  (ej.: ${x.ejemplo})`).join('\n');
-      const contenido = [
-        `<tarea>${p.instruccion}</tarea>`,
-        `<formato>Responde con este JSON: ${p.formato}</formato>`,
-        `<equipo>Sistema bajo prueba: ${cat.sistema}. Rango de IDs del equipo: CP-${eq.rango[0]} a CP-${eq.rango[1]}.</equipo>`,
-        `<catalogo>\n${lista}\n</catalogo>`,
-        `<feature>\n${texto}\n</feature>`,
-        reporte ? `<reporte>\n${reporte}\n</reporte>` : '',
-      ].filter(Boolean).join('\n\n');
+      const contenido = armarPrompt(p, equipoDe(quien.equipo), texto, reporte);
       if (!cliente) cliente = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: Number(env.TALLER_IA_TIMEOUT_MS || 24000) });
       let respuesta;
       try {
@@ -268,7 +273,15 @@ function crearManejadorTaller({ store, env, Anthropic, ahora = () => Date.now() 
       await store.setJSON(claveIa, { usadas: uso.usadas + 1, tokens: uso.tokens + (u.input_tokens || 0) + (u.output_tokens || 0) });
       if (respuesta.stop_reason === 'refusal') return [200, { plantilla: cuerpo.plantilla, texto: 'La IA no quiso responder esta vez. Reformula o pregúntale al instructor.', quedan: TOPE_IA - uso.usadas - 1 }];
       const salida = (respuesta.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
-      return [200, { plantilla: cuerpo.plantilla, nombre: p.nombre, json: extraerJSON(salida), texto: salida, quedan: TOPE_IA - uso.usadas - 1 }];
+      return [200, { plantilla: cuerpo.plantilla, nombre: p.nombre, json: extraerJSON(salida), texto: salida, quedan: TOPE_IA - uso.usadas - 1, prompt: { sistema: SISTEMA_IA, usuario: contenido } }];
+    }
+
+    // ── El prompt, a la vista (para llevarlo a Copilot u otra IA): no llama a Claude ni gasta consultas ──
+    if (ruta === '/prompt' && metodo === 'GET') {
+      if (quien.rol !== 'equipo') return [403, { error: 'Entra con tu equipo' }];
+      const p = PLANTILLAS[url.searchParams.get('plantilla') || 'pistas'];
+      if (!p) return [400, { error: 'Esa plantilla no existe' }];
+      return [200, { sistema: SISTEMA_IA, usuario: armarPrompt(p, equipoDe(quien.equipo), '(aquí va tu .feature)', '(aquí va el resumen de tu último pipeline)') }];
     }
 
     return [404, { error: 'No existe esa ruta del taller' }];
@@ -279,6 +292,20 @@ function crearManejadorTaller({ store, env, Anthropic, ahora = () => Date.now() 
     try { [estado, cuerpo] = await rutas(request); } catch (e) { estado = 500; cuerpo = { error: 'Error del servidor del taller' }; }
     return new Response(cuerpo === null ? null : JSON.stringify(cuerpo), { status: estado, headers: cabeceras(request) });
   };
+}
+
+/** El mensaje que recibe la IA: la tarea, el formato, el equipo, el catálogo y, como DATOS, el .feature y el reporte. */
+function armarPrompt(p, eq, texto, reporte) {
+  const cat = catalogoDe(eq.sistema);
+  const lista = cat.listar().map((x) => `${x.tipo} ${x.patrones[0]}  (ej.: ${x.ejemplo})`).join('\n');
+  return [
+    `<tarea>${p.instruccion}</tarea>`,
+    `<formato>Responde con este JSON: ${p.formato}</formato>`,
+    `<equipo>Sistema bajo prueba: ${cat.sistema}. Rango de IDs del equipo: CP-${eq.rango[0]} a CP-${eq.rango[1]}.</equipo>`,
+    `<catalogo>\n${lista}\n</catalogo>`,
+    `<feature>\n${texto}\n</feature>`,
+    reporte ? `<reporte>\n${reporte}\n</reporte>` : '',
+  ].filter(Boolean).join('\n\n');
 }
 
 // ───────────── Utilidades ─────────────

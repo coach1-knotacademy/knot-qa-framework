@@ -261,6 +261,7 @@ ul.pasos-ej li .ic { flex:none; font:800 12px/1 var(--f-body); border:2px solid 
 table.tablero td, table.tablero th { font-size:14px; padding:8px 6px; } table.tablero td.n { text-align:center; font-family:var(--f-mono); }
 table.tablero td.s-ok { background:#eefbe3; } table.tablero td.s-falla { background:#ffe9e3; } table.tablero td.s-espera, table.tablero td.s-aviso { background:#fff4d6; }
 .idea-ia { font-weight:800; color:var(--morado-osc); }
+ol.pistas { padding-left:0; list-style:none; } ol.pistas li { background:#fff; border:2px solid var(--ink); border-radius:10px; padding:8px 10px; margin:6px 0; } .bien-ia { color:#1e5a22; }
 .chip.caja-sistema { background:#ffb3b3; } .chip.caja-script { background:#ffe08a; } .chip.caja-ambiente { background:var(--cyan); }
 ol.ciclo { counter-reset:t; list-style:none; padding:0; margin:8px 0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
 ol.ciclo li { counter-increment:t; background:var(--surface); border:2px solid var(--ink); border-radius:12px; padding:8px 10px; box-shadow:3px 3px 0 var(--ink); font-size:14px; }
@@ -350,10 +351,17 @@ HTML = f'''<!doctype html>
 </div>
 </div>
 <div class="card c-lav" id="ia-card" hidden>
-<p class="paso">pídele a la IA · con plantillas</p>
-<p class="nota">La IA es un colega que revisa: propone, no decide. Trabaja con el catálogo de tu sistema y nunca recibe datos reales (la compuerta lo frena antes).</p>
-<div class="barra"><button type="button" data-ia="revisar">Revisa mi Gherkin</button><button type="button" data-ia="bordes">Propón casos de borde</button><button type="button" data-ia="rojo">Explícame el último rojo</button></div>
+<p class="paso">ayudante de pistas · IA</p>
+<p class="nota">No es un chat: lee lo que escribiste y tu último pipeline, y te da <b>pistas de a una</b> (primero una pregunta, luego dónde mirar, luego casi la respuesta). No escribe el escenario por ustedes: ustedes deciden. Nunca recibe datos reales (la compuerta lo frena antes).</p>
+<div class="barra"><button type="button" id="pedir-pistas">Dame una pista</button><label class="nota"><input type="checkbox" id="pistas-auto" checked> Una pista automática después de cada commit</label><button type="button" id="ver-prompt">Ver el prompt</button></div>
 <div id="ia-salida" aria-live="polite"></div>
+<div id="prompt-caja" hidden>
+<p class="paso">el prompt · así se le pide a la IA (llévalo a Copilot u otra)</p>
+<p class="nota">Esto es exactamente lo que recibe la IA: un rol, unas reglas, la tarea, el formato de la respuesta, el catálogo de pasos y, como <b>datos</b>, tu .feature y tu reporte. Cópialo, cámbialo y pruébalo en otra IA: ¿qué cambia si quitas el catálogo o las reglas?</p>
+<div class="barra"><button type="button" id="copiar-prompt">Copiar el prompt</button><span class="ok" id="prompt-copiado" aria-live="polite"></span></div>
+<pre class="log" id="prompt-sistema"></pre>
+<pre class="log" id="prompt-usuario"></pre>
+</div>
 </div>
 </div>
 

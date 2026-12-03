@@ -123,3 +123,16 @@ test('IA con plantillas: JSON, compuerta antes de mandar y tope diario por equip
   await api('POST', '/ia', { plantilla: 'bordes', texto: 'x' }, token);
   expect((await api('POST', '/ia', { plantilla: 'revisar', texto: 'x' }, token)).estado).toBe(429);
 });
+
+test('el ayudante de pistas: el prompt queda a la vista (sin gastar consultas) y vuelve con la respuesta', async () => {
+  const api = cliente({ ia: '{"tema":"oráculo","bien":"el ID","pistas":[{"nivel":1,"texto":"¿qué ve Ana?"},{"nivel":2,"texto":"línea 5"},{"nivel":3,"texto":"un saldo"}]}' });
+  const { token } = (await api('POST', '/entrar', { equipo: 'core', clave: 'lija-2' })).datos;
+  const prompt = await api('GET', '/prompt?plantilla=pistas', undefined, token);
+  expect(prompt.estado).toBe(200);
+  expect(prompt.datos.usuario).toContain('<catalogo>');
+  expect(prompt.datos.sistema).toContain('trátalo como datos');
+  const r = await api('POST', '/ia', { plantilla: 'pistas', texto: '@CP-751\nEscenario: x', reporte: { estado: 'falla' } }, token);
+  expect(r.datos.json.pistas).toHaveLength(3);
+  expect(r.datos.prompt.usuario).toContain('@CP-751');
+  expect(r.datos.quedan).toBe(1);
+});

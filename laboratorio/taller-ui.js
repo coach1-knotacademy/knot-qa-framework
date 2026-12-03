@@ -276,6 +276,8 @@
     pestaña('panel-pipeline');
     await correrPipeline(c, { evento: 'push' });
     await push(); // la ejecución también queda en el servidor
+    // El ayudante lee el commit y su pipeline y deja una pista (si el equipo lo tiene encendido).
+    if (nube && $('pistas-auto').checked) { pestaña('panel-codigo'); pedirPistas(); }
   });
   $('pull').addEventListener('click', async () => {
     const terminal = $('terminal-commit');
@@ -694,69 +696,71 @@ pre{font:12.5px/1.5 Consolas,"Cascadia Mono",monospace;background:#1f2331;color:
   $('volver-tablero').addEventListener('click', () => { $('pantalla-taller').hidden = true; mostrarTablero(); });
   $('salir-tablero').addEventListener('click', () => { sesionGuardada.removeItem('taller:nube'); sesionGuardada.removeItem('taller:sesion'); location.reload(); });
 
-  // ───────────── La IA con plantillas (en el servidor: la llave nunca llega a la página) ─────────────
-  function ultimoRojo() {
-    const runs = repo.ejecuciones.slice().reverse();
-    const r = runs.find((x) => x.estado === 'falla');
+  // ───────────── El ayudante de pistas (IA en el servidor: la llave nunca llega a la página) ─────────────
+  // No es un chat: lee lo que el equipo escribió y su último pipeline, y da pistas de a una. El prompt queda a la vista.
+  function resumenDeLaUltima() {
+    const r = repo.ejecuciones.slice().reverse()[0];
     if (!r || !r.reporte) return null;
     const rep = r.reporte;
     const etapa = r.etapas.find((e) => e.estado === 'falla');
-    const resumen = { ejecucion: nombreRun(r), etapa_en_rojo: etapa ? etapa.nombre : null, commit: r.sha };
-    if (rep.ejecucion && rep.ejecucion.escenarios) resumen.escenarios_en_rojo = rep.ejecucion.escenarios.filter((e) => e.estado === 'rojo').slice(0, 4).map((e) => ({ titulo: e.titulo, pasos: e.pasos.map((p) => ({ texto: p.texto, estado: p.estado, esperado: p.esperado, obtenido: p.obtenido, mensaje: p.estado === 'rojo' ? p.mensaje : undefined })) }));
-    if (rep.match && rep.match.faltan) resumen.pasos_no_definidos = rep.match.pasos.filter((p) => !p.paso);
-    if (rep.lint && rep.lint.errores) resumen.errores_de_lint = rep.lint.lista.filter((x) => x.nivel === 'error').map((x) => x.texto);
-    return { resumen, texto: rep.texto };
+    const resumen = { ejecucion: nombreRun(r), estado: r.estado, etapa_en_rojo: etapa ? etapa.nombre : null, commit: r.sha };
+    if (rep.ejecucion && rep.ejecucion.resumen) resumen.resultado = rep.ejecucion.resumen.texto;
+    if (rep.ejecucion && rep.ejecucion.escenarios) resumen.escenarios_en_rojo = rep.ejecucion.escenarios.filter((e) => e.estado === 'rojo').slice(0, 4).map((e) => ({ titulo: e.titulo, pasos: e.pasos.filter((p) => p.estado !== 'verde').map((p) => ({ texto: p.texto, estado: p.estado, esperado: p.esperado, obtenido: p.obtenido })) }));
+    if (rep.match && rep.match.faltan) resumen.pasos_no_definidos = rep.match.pasos.filter((p) => !p.paso).map((p) => ({ linea: p.linea, texto: p.texto }));
+    if (rep.lint) resumen.lint = rep.lint.lista.filter((x) => x.nivel !== 'ok').slice(0, 8).map((x) => `${x.nivel}: ${x.texto}`);
+    return resumen;
   }
-  async function preguntarIA(plantilla) {
+  async function pedirPistas() {
     const salida = $('ia-salida');
     salida.textContent = '';
-    let texto = area.value, reporte;
-    if (plantilla === 'rojo') {
-      const u = ultimoRojo();
-      if (!u) { salida.appendChild(el('p', 'nota', 'No hay ningún rojo en tus ejecuciones. ¡Bien! (o haz un commit primero)')); return; }
-      reporte = u.resumen; texto = u.texto;
-    }
+    const texto = area.value;
     const vetado = await G.compuerta(texto, DATOS.vetados);
     if (vetado.length) { salida.appendChild(el('p', 'error-entrada', `No se manda a la IA: línea ${vetado[0].linea}: ${vetado[0].motivo}`)); return; }
-    document.querySelectorAll('#ia-card button').forEach((b) => { b.disabled = true; });
-    salida.appendChild(el('p', 'nota', 'Pensando… (unos segundos)'));
+    $('pedir-pistas').disabled = true;
+    salida.appendChild(el('p', 'nota', 'Leyendo tu escenario y tu último pipeline… (unos segundos)'));
     let r;
-    try { r = await pedir('POST', '/ia', { plantilla, texto, reporte }, 45000); } catch (e) { r = { estado: 0, datos: { error: 'La IA no respondió a tiempo. Intenta de nuevo' } }; }
-    document.querySelectorAll('#ia-card button').forEach((b) => { b.disabled = false; });
+    try { r = await pedir('POST', '/ia', { plantilla: 'pistas', texto, reporte: resumenDeLaUltima() }, 45000); } catch (e) { r = { estado: 0, datos: { error: 'El ayudante no respondió a tiempo. Intenta de nuevo' } }; }
+    $('pedir-pistas').disabled = false;
     salida.textContent = '';
-    if (r.estado !== 200) { salida.appendChild(el('p', 'error-entrada', r.datos.error || 'La IA no respondió')); return; }
-    pintarIA(salida, plantilla, r.datos);
+    if (r.estado !== 200) { salida.appendChild(el('p', 'error-entrada', r.datos.error || 'El ayudante no respondió')); return; }
+    pintarPistas(salida, r.datos);
+    if (r.datos.prompt) mostrarPrompt(r.datos.prompt);
   }
-  function pintarIA(salida, plantilla, d) {
+  function pintarPistas(salida, d) {
     const j = d.json;
-    salida.appendChild(el('p', 'paso', `${d.nombre || 'La IA'} · sugerencias, no órdenes: tú decides`));
-    if (!j) { salida.appendChild(el('pre', 'log', d.texto || '(sin respuesta)')); }
-    else if (plantilla === 'revisar') {
-      const ul = el('ul', 'hallazgos');
-      (j.hallazgos || []).forEach((h) => { const li = el('li', 'h-aviso'); li.appendChild(el('span', 'nivel', h.linea ? `línea ${h.linea}` : '·')); const d2 = el('span', 't'); d2.appendChild(el('b', '', h.que_pasa || '')); if (h.propuesta) { d2.appendChild(el('br')); d2.appendChild(el('code', '', h.propuesta)); } li.appendChild(d2); ul.appendChild(li); });
-      salida.appendChild(ul);
-      if (j.pregunta) salida.appendChild(el('p', 'idea-ia', '¿' + String(j.pregunta).replace(/^¿|\?$/g, '') + '?'));
-    } else if (plantilla === 'bordes') {
-      (j.propuestas || []).forEach((p) => {
-        const c = el('div', 'paso-cat');
-        c.appendChild(el('p', '', p.por_que || ''));
-        c.appendChild(el('pre', 'log', p.gherkin || ''));
-        const b = el('button', '', 'Copiar al final del editor'); b.type = 'button';
-        b.addEventListener('click', () => { area.value = area.value.replace(/\s*$/, '\n\n') + (p.gherkin || '') + '\n'; almacen.setItem(BORRADOR(), area.value); pintarCambios(); });
-        c.appendChild(b); salida.appendChild(c);
-      });
-    } else if (plantilla === 'rojo') {
-      const c = el('div', 'paso-cat');
-      c.appendChild(el('p', '', '')).appendChild(el('span', 'chip caja-' + (j.caja || ''), 'caja: ' + (j.caja || '?')));
-      c.appendChild(el('p', '', j.por_que || ''));
-      if (j.evidencia) c.appendChild(el('pre', 'log', j.evidencia));
-      if (j.siguiente_paso) { const p = el('p'); p.appendChild(el('b', '', 'Siguiente paso: ')); p.appendChild(document.createTextNode(j.siguiente_paso)); c.appendChild(p); }
-      if (j.titulo_del_defecto) { const p = el('p'); p.appendChild(el('b', '', 'Título del defecto: ')); p.appendChild(el('code', '', j.titulo_del_defecto)); c.appendChild(p); }
-      salida.appendChild(c);
-    }
-    if (typeof d.quedan === 'number') salida.appendChild(el('p', 'nota', `A tu equipo le quedan ${d.quedan} consultas hoy.`));
+    if (!j || !Array.isArray(j.pistas)) { salida.appendChild(el('pre', 'log', d.texto || '(sin respuesta)')); return; }
+    if (j.bien) { const p = el('p', 'bien-ia'); p.appendChild(el('b', '', 'Va bien: ')); p.appendChild(document.createTextNode(j.bien)); salida.appendChild(p); }
+    if (j.tema) { const p = el('p'); p.appendChild(el('b', '', 'Para mirar ahora: ')); p.appendChild(document.createTextNode(j.tema)); salida.appendChild(p); }
+    const lista = el('ol', 'pistas');
+    salida.appendChild(lista);
+    const pistas = j.pistas.slice(0, 3);
+    let vistas = 0;
+    const otra = el('button', '', 'Otra pista (más directa)'); otra.type = 'button';
+    const mostrarOtra = () => {
+      const x = pistas[vistas++];
+      const li = el('li', 'pista-' + (x.nivel || vistas));
+      li.appendChild(el('span', 'chip', `pista ${vistas} de ${pistas.length}`));
+      li.appendChild(el('span', '', ' ' + x.texto));
+      lista.appendChild(li);
+      if (vistas >= pistas.length) otra.hidden = true;
+    };
+    otra.addEventListener('click', mostrarOtra);
+    mostrarOtra();
+    salida.appendChild(otra);
+    salida.appendChild(el('p', 'nota', 'Prueba primero con la pista 1: la idea es que lo descubran ustedes.' + (typeof d.quedan === 'number' ? ` Le quedan ${d.quedan} consultas hoy a tu equipo.` : '')));
   }
-  document.querySelectorAll('[data-ia]').forEach((b) => b.addEventListener('click', () => preguntarIA(b.dataset.ia)));
+  function mostrarPrompt(pr) {
+    $('prompt-sistema').textContent = pr.sistema;
+    $('prompt-usuario').textContent = pr.usuario;
+    $('prompt-caja').hidden = false;
+  }
+  $('pedir-pistas').addEventListener('click', pedirPistas);
+  $('copiar-prompt').addEventListener('click', () => copiar(`${$('prompt-sistema').textContent}\n\n${$('prompt-usuario').textContent}`, $('prompt-copiado')));
+  $('ver-prompt').addEventListener('click', async () => {
+    if (!$('prompt-caja').hidden) { $('prompt-caja').hidden = true; return; }
+    const r = await pedir('GET', '/prompt?plantilla=pistas');
+    if (r.estado === 200) mostrarPrompt(r.datos);
+  });
 
   // ───────────── Arranque: si ya entró en esta pestaña, sigue adentro ─────────────
   (async () => {
