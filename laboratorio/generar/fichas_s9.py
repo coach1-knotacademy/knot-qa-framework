@@ -27,7 +27,7 @@ FRASE_REGLA = 'Antes de abrir un bug, díganme la caja y la línea que lo prueba
 FRASE_FLAKY = 'Un reintento que pasa no es un verde: es un aviso de *flaky*. Pregunten siempre cuántas pasaron al segundo intento.'
 FRASE_ENSAYO = 'Este ensayo no se califica: es la última vez que alguien les puede decir qué falta, a tiempo para arreglarlo aquí, hoy.'
 FRASE_CIERRE = ('Un rojo no es un bug hasta que sabes de quién es. Y una prueba no es tuya hasta que la puedes contar en seis minutos. '
-                'El jueves 10 la llevamos al taller; el día de proyectos, la cuentan.')
+                'El jueves 10 la llevamos al taller; el viernes 11, la cuentan.')
 FRASE_CHAT = 'Lo que no está en el chat principal no pasó.'
 
 # ─────────────────────────── 6:00 · La línea de llegada (los grupos) ───────────────────────────
@@ -198,7 +198,7 @@ LAMINAS_S10 = [
   ('6 · El lunes', 'Qué harías el lunes en tu equipo con esto.'),
 ]
 CREDITOS_NOTA = 'Si vas por la vía de especificador, la lámina 1 lleva la línea de créditos: «Escenarios, datos y aceptación: ___ · Código de los pasos: el catálogo del curso (y el instructor, si agregó uno)».'
-FORMATO_S10 = ('El día de proyectos (la fecha la confirmo por chat): en equipo, unos 8 minutos más 3 de preguntas, y cada persona presenta su CP; '
+FORMATO_S10 = ('El viernes 11 de diciembre, 6:00 p. m., mismo enlace: en equipo, unos 8 minutos más 3 de preguntas, y cada persona presenta su CP; '
                'individual, unos 6 más 2. La demo es el reporte del taller ya generado y las capturas, no una corrida en vivo. '
                'Solo sistemas de práctica, datos sintéticos y nombres neutros: una captura o un dato real anula la presentación.')
 
