@@ -697,6 +697,48 @@ pre{font:12.5px/1.5 Consolas,"Cascadia Mono",monospace;background:#1f2331;color:
     mostrarTaller();
   }
   $('refrescar-tablero').addEventListener('click', mostrarTablero);
+
+  // ── El modo museo: el viernes no corre nada en vivo. Un solo HTML con el último reporte de cada equipo y la rúbrica ──
+  const RUBRICA = [
+    ['El caso', 'El esperado tiene un dato exacto y la técnica tiene nombre (borde, partición, negativo).'],
+    ['El hallazgo', 'El rojo está en su caja (sistema, script o ambiente), con el esperado contra el obtenido, y otro tester lo reproduce.'],
+    ['La trazabilidad', 'Regla → CP → evidencia: el ID del caso lleva al reporte.'],
+    ['Su criterio', 'Qué le confía a la máquina, qué a la IA y qué no, y por qué.'],
+  ];
+  async function museo() {
+    const estado = $('museo-estado');
+    estado.textContent = 'Armando el museo…';
+    const t = await pedir('GET', '/tablero');
+    if (t.estado !== 200) { estado.textContent = 'No se pudo leer el tablero'; return; }
+    let estilo = '';
+    const partes = [];
+    for (const e of t.datos.equipos) {
+      if (!e.commits) continue;
+      const r = await pedir('GET', '/repo?equipo=' + encodeURIComponent(e.id));
+      const runs = ((r.datos.repo && r.datos.repo.ejecuciones) || []).filter((x) => x.reporte);
+      const ultima = runs.filter((x) => x.evento !== 'pipeline real').slice(-1)[0];
+      const real = runs.filter((x) => x.evento === 'pipeline real').slice(-1)[0];
+      for (const run of [ultima, real].filter(Boolean)) {
+        const doc = reporteHTML(run);
+        if (!estilo) estilo = (doc.match(/<style>([\s\S]*?)<\/style>/) || ['', ''])[1];
+        partes.push({ id: e.id + (run === real ? '-real' : ''), nombre: e.nombre + (run === real ? ' · ejecución real (Playwright)' : ''), cuerpo: (doc.match(/<div class="w">([\s\S]*)<\/div><\/body>/) || ['', ''])[1] });
+      }
+    }
+    const indice = partes.map((p) => `<a class="k" href="#${esc(p.id)}">${esc(p.nombre)}</a>`).join(' ');
+    const rub = RUBRICA.map(([c, d]) => `<tr><td><b>${esc(c)}</b></td><td>${esc(d)}</td><td>0 · 1 · 2</td></tr>`).join('');
+    const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Museo del viernes 11 · Bootcamp QA</title><style>${estilo}
+table{width:100%;border-collapse:collapse}td{border-top:2px solid #1d2130;padding:6px;vertical-align:top}.equipo{border-top:6px solid #5b34c9;margin-top:30px;padding-top:6px}</style></head><body><div class="w">
+<p><b>knot academy × accenture</b> · Bootcamp QA &amp; Automatización</p>
+<h1>Museo del viernes 11 · <span>los reportes de los equipos</span></h1>
+<p class="n">Descargado el ${esc(new Date().toLocaleString('es-CO'))}. Nada corre en vivo: esto es lo que cada equipo llevó hasta su último commit.</p>
+<div class="c"><h2>La rúbrica (0 a 2 por criterio)</h2><table>${rub}</table><p><b>Compuerta:</b> un dato, un nombre o una captura real del cliente anula la presentación. Solo sistemas de práctica, datos sintéticos y nombres neutros.</p></div>
+<p>${indice}</p>
+${partes.map((p) => `<section class="equipo" id="${esc(p.id)}">${p.cuerpo}</section>`).join('\n')}
+</div></body></html>`;
+    descargar(`museo-viernes11-${new Date().toISOString().slice(0, 10)}.html`, html, 'text/html');
+    estado.textContent = `Listo: ${plural(partes.length, 'reporte', 'reportes')}`;
+  }
+  $('museo').addEventListener('click', museo);
   $('volver-tablero').addEventListener('click', () => { $('pantalla-taller').hidden = true; mostrarTablero(); });
   $('salir-tablero').addEventListener('click', () => { sesionGuardada.removeItem('taller:nube'); sesionGuardada.removeItem('taller:sesion'); location.reload(); });
 
@@ -754,16 +796,89 @@ pre{font:12.5px/1.5 Consolas,"Cascadia Mono",monospace;background:#1f2331;color:
     salida.appendChild(el('p', 'nota', 'Prueba primero con la pista 1: la idea es que lo descubran ustedes.' + (typeof d.quedan === 'number' ? ` Le quedan ${d.quedan} consultas hoy a tu equipo.` : '')));
   }
   function mostrarPrompt(pr) {
-    $('prompt-sistema').textContent = pr.sistema;
-    $('prompt-usuario').textContent = pr.usuario;
+    $('prompt-sistema').value = pr.sistema;
+    $('prompt-usuario').value = pr.usuario;
     $('prompt-caja').hidden = false;
   }
   $('pedir-pistas').addEventListener('click', pedirPistas);
-  $('copiar-prompt').addEventListener('click', () => copiar(`${$('prompt-sistema').textContent}\n\n${$('prompt-usuario').textContent}`, $('prompt-copiado')));
+  $('copiar-prompt').addEventListener('click', () => copiar(`${$('prompt-sistema').value}\n\n${$('prompt-usuario').value}`, $('prompt-copiado')));
+  /** Trae la plantilla elegida con TU .feature y el resumen de tu último pipeline ya puestos (como en el servidor). */
+  async function traerPrompt() {
+    const r = await pedir('GET', '/prompt?plantilla=' + encodeURIComponent($('lab-plantilla').value));
+    if (r.estado !== 200) return;
+    const resumen = resumenDeLaUltima();
+    mostrarPrompt({ sistema: r.datos.sistema, usuario: r.datos.usuario.replace('(aquí va tu .feature)', area.value).replace('(aquí va el resumen de tu último pipeline)', resumen ? JSON.stringify(resumen) : '(todavía no hay pipeline)') });
+  }
   $('ver-prompt').addEventListener('click', async () => {
     if (!$('prompt-caja').hidden) { $('prompt-caja').hidden = true; return; }
-    const r = await pedir('GET', '/prompt?plantilla=pistas');
-    if (r.estado === 200) mostrarPrompt(r.datos);
+    await traerPrompt();
+  });
+  $('lab-restaurar').addEventListener('click', traerPrompt);
+
+  // ── El laboratorio: ejecutar el prompt editado, repetirlo y medir la respuesta contra el catálogo ──
+  let labCorridas = 0, labUltimo = '';
+  async function ejecutarLab() {
+    const salida = $('lab-salida');
+    const sistemaP = $('prompt-sistema').value, usuarioP = $('prompt-usuario').value;
+    for (const t of [sistemaP, usuarioP]) {
+      const v = await G.compuerta(t, DATOS.vetados);
+      if (v.length) { salida.appendChild(el('p', 'error-entrada', `No se manda a la IA: línea ${v[0].linea}: ${v[0].motivo}`)); return; }
+    }
+    ['lab-ejecutar', 'lab-repetir', 'lab-medir'].forEach((id) => { $(id).disabled = true; });
+    const espera = el('p', 'nota', 'La IA está respondiendo… (unos segundos)');
+    salida.appendChild(espera);
+    let r;
+    try { r = await pedir('POST', '/ia/prompt', { sistema: sistemaP, usuario: usuarioP }, 60000); } catch (e) { r = { estado: 0, datos: { error: 'La IA no respondió a tiempo. Intenta de nuevo' } }; }
+    espera.remove();
+    $('lab-ejecutar').disabled = false;
+    if (r.estado !== 200) { salida.appendChild(el('p', 'error-entrada', r.datos.error || 'La IA no respondió')); $('lab-repetir').disabled = !labUltimo; $('lab-medir').disabled = !labUltimo; return; }
+    labCorridas++;
+    labUltimo = r.datos.texto || '';
+    const caja = el('div', 'lab-run');
+    caja.appendChild(el('p', 'paso', `respuesta ${labCorridas} · ${(r.datos.ms / 1000).toFixed(1)} s · le quedan ${r.datos.quedan} ejecuciones hoy a tu equipo` + (r.datos.cortada ? ' · (se cortó: pide algo más corto)' : '')));
+    caja.appendChild(el('pre', 'log', labUltimo));
+    salida.insertBefore(caja, salida.firstChild);
+    $('lab-repetir').disabled = false; $('lab-medir').disabled = false;
+  }
+  $('lab-ejecutar').addEventListener('click', ejecutarLab);
+  $('lab-repetir').addEventListener('click', ejecutarLab);
+  /** N = pasos de Gherkin en la última respuesta · M = cuántos existen en el catálogo de tu sistema · K lo cuenta la pareja. */
+  $('lab-medir').addEventListener('click', () => {
+    const caja = $('lab-medida');
+    caja.textContent = '';
+    const cat = sistema.catalogo;
+    let previo = 'dado';
+    const pasos = [];
+    labUltimo.split(/\r?\n/).forEach((l) => {
+      const m = l.replace(/^[\s>*`-]+/, '').match(/^(Dado|Dada|Dados|Dadas|Cuando|Entonces|Y|E|Pero)\s+(.+)$/i);
+      if (!m) return;
+      let tipo = m[1].toLowerCase();
+      if (/^(y|e|pero)$/.test(tipo)) tipo = previo; else if (/^dad/.test(tipo)) tipo = 'dado';
+      previo = tipo;
+      const texto = m[2].trim().replace(/[`*]+$/, '');
+      const hallado = /<[^>]+>/.test(texto) ? null : cat.buscar(texto, tipo);
+      pasos.push({ linea: l.trim(), ok: !!hallado || /<[^>]+>/.test(texto), conMarcador: /<[^>]+>/.test(texto), sugerencia: hallado ? null : (cat.PASOS.length ? cat.sugerir(texto) : null) });
+    });
+    const N = pasos.length, M = pasos.filter((p) => p.ok).length;
+    caja.appendChild(el('p', 'resumen ' + (N && M === N ? 'r-ok' : 'r-aviso'), `N = ${N} pasos propuestos · M = ${M} existen en el catálogo de ${sistema.nombre}` + (N - M ? ` · ${N - M} inventados` : '')));
+    const ul = el('ul', 'hallazgos');
+    pasos.forEach((p) => {
+      const li = el('li', p.ok ? 'h-ok' : 'h-error');
+      li.appendChild(el('span', 'nivel', p.ok ? (p.conMarcador ? '✓ (con <marcador>: se revisa con la fila)' : '✓ existe') : '✗ inventado'));
+      li.appendChild(el('span', 't', p.linea + (p.sugerencia ? ` · el más parecido: «${p.sugerencia.ejemplo}»` : '')));
+      ul.appendChild(li);
+    });
+    caja.appendChild(ul);
+    const inventado = pasos.find((p) => !p.ok);
+    const lineaChat = `N=${N} / M=${M} / K=__ · ${inventado ? 'paso inventado: «' + inventado.linea.slice(0, 80) + '»' : 'Entonces débil: «___»'} · al repetir: ___`;
+    caja.appendChild(el('p', 'nota', 'K = los que tienen un «Entonces» con un dato exacto que fallaría si la regla estuviera mal. Ese lo cuentan ustedes. La línea para el chat:'));
+    const fila = el('div', 'barra');
+    fila.appendChild(el('code', '', lineaChat));
+    const b = el('button', '', 'Copiar la línea'); b.type = 'button';
+    const ok = el('span', 'ok');
+    b.addEventListener('click', () => copiar(lineaChat, ok));
+    fila.appendChild(b); fila.appendChild(ok);
+    caja.appendChild(fila);
   });
 
   // ───────────── Arranque: si ya entró en esta pestaña, sigue adentro ─────────────

@@ -289,6 +289,7 @@ ul.pasos-ej li .ic { flex:none; font:800 12px/1 var(--f-body); border:2px solid 
 table.tablero td, table.tablero th { font-size:14px; padding:8px 6px; } table.tablero td.n { text-align:center; font-family:var(--f-mono); }
 table.tablero td.s-ok { background:#eefbe3; } table.tablero td.s-falla { background:#ffe9e3; } table.tablero td.s-espera, table.tablero td.s-aviso { background:#fff4d6; }
 .idea-ia { font-weight:800; color:var(--morado-osc); }
+textarea.editor.lab { min-height:160px; font-size:12.5px; } #lab-salida pre { max-height:360px; } .lab-run { margin:10px 0; }
 ol.pistas { padding-left:0; list-style:none; } ol.pistas li { background:#fff; border:2px solid var(--ink); border-radius:10px; padding:8px 10px; margin:6px 0; } .bien-ia { color:#1e5a22; }
 .chip.caja-sistema { background:#ffb3b3; } .chip.caja-script { background:#ffe08a; } .chip.caja-ambiente { background:var(--cyan); }
 ol.ciclo { counter-reset:t; list-style:none; padding:0; margin:8px 0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
@@ -335,7 +336,7 @@ HTML = f'''<!doctype html>
 </section>
 
 <section id="pantalla-tablero" hidden>
-<div class="cabeza"><h2 style="margin:0">Tablero del instructor</h2><span class="der"><button type="button" id="refrescar-tablero">Actualizar</button><button type="button" id="salir-tablero">Salir</button></span></div>
+<div class="cabeza"><h2 style="margin:0">Tablero del instructor</h2><span class="der"><button type="button" id="museo">Museo del viernes (descargar)</button><span class="ok" id="museo-estado" aria-live="polite"></span><button type="button" id="refrescar-tablero">Actualizar</button><button type="button" id="salir-tablero">Salir</button></span></div>
 <div class="card" id="tablero"></div>
 </section>
 
@@ -384,11 +385,16 @@ HTML = f'''<!doctype html>
 <div class="barra"><button type="button" id="pedir-pistas">Dame una pista</button><label class="nota"><input type="checkbox" id="pistas-auto" checked> Una pista automática después de cada commit</label><button type="button" id="ver-prompt">Ver el prompt</button></div>
 <div id="ia-salida" aria-live="polite"></div>
 <div id="prompt-caja" hidden>
-<p class="paso">el prompt · así se le pide a la IA (llévalo a Copilot u otra)</p>
-<p class="nota">Esto es exactamente lo que recibe la IA: un rol, unas reglas, la tarea, el formato de la respuesta, el catálogo de pasos y, como <b>datos</b>, tu .feature y tu reporte. Cópialo, cámbialo y pruébalo en otra IA: ¿qué cambia si quitas el catálogo o las reglas?</p>
-<div class="barra"><button type="button" id="copiar-prompt">Copiar el prompt</button><span class="ok" id="prompt-copiado" aria-live="polite"></span></div>
-<pre class="log" id="prompt-sistema"></pre>
-<pre class="log" id="prompt-usuario"></pre>
+<p class="paso">laboratorio de prompts · la IA del curso (no necesitas Copilot)</p>
+<p class="nota">Este es el prompt: un rol, unas reglas, la tarea, el formato de la respuesta, el catálogo de pasos y, como <b>datos</b>, tu .feature. <b>Cámbialo y ejecútalo</b>: ¿qué pasa si quitas el catálogo o las reglas? ¿Responde igual si lo repites? Corre con la cuenta del curso (tu equipo tiene un tope diario) y la compuerta de datos reales lo revisa antes de mandarlo.</p>
+<div class="barra"><label class="nota" for="lab-plantilla">Partir de:</label> <select id="lab-plantilla" class="ejemplos"><option value="pistas">el ayudante de pistas</option><option value="bordes">proponer casos de borde</option><option value="revisar">revisar mi Gherkin</option><option value="rojo">explicar el último rojo</option></select><button type="button" id="lab-restaurar">Traer este prompt (con mi .feature)</button><button type="button" id="copiar-prompt">Copiar el prompt</button><span class="ok" id="prompt-copiado" aria-live="polite"></span></div>
+<label for="prompt-sistema" class="nota"><b>Instrucciones (el «sistema»)</b></label>
+<textarea id="prompt-sistema" class="editor lab" spellcheck="false"></textarea>
+<label for="prompt-usuario" class="nota"><b>El mensaje (la tarea, el catálogo y tu .feature)</b></label>
+<textarea id="prompt-usuario" class="editor lab" spellcheck="false"></textarea>
+<div class="barra"><button type="button" class="grande" id="lab-ejecutar">Ejecutar con la IA del curso</button><button type="button" id="lab-repetir" disabled>Repetir (el mismo prompt)</button><button type="button" id="lab-medir" disabled>Medir con el catálogo</button></div>
+<div id="lab-salida" aria-live="polite"></div>
+<div id="lab-medida" aria-live="polite"></div>
 </div>
 </div>
 </div>

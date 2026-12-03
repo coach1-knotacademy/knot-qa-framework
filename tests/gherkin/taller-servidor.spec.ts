@@ -136,3 +136,21 @@ test('el ayudante de pistas: el prompt queda a la vista (sin gastar consultas) y
   expect(r.datos.prompt.usuario).toContain('@CP-751');
   expect(r.datos.quedan).toBe(1);
 });
+
+test('laboratorio de prompts: corre el prompt del equipo con el preámbulo fijo, la compuerta y su propio tope', async () => {
+  let recibido: any = null;
+  const Claude = class { beta = { messages: { create: async (p: any) => { recibido = p; return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Dado que Ana…' }], usage: { input_tokens: 1, output_tokens: 1 } }; } } }; };
+  const manejar = crearManejadorTaller({ store: tiendaEnMemoria(), env: { ...ENV, TALLER_LAB_TOPE_EQUIPO_DIA: '1' }, Anthropic: Claude });
+  const api = async (metodo: string, ruta: string, cuerpo?: any, token?: string) => {
+    const r: Response = await manejar(new Request('https://x/taller/api' + ruta, { method: metodo, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) }));
+    return { estado: r.status, datos: JSON.parse((await r.text()) || 'null') };
+  };
+  const { token } = (await api('POST', '/entrar', { equipo: 'toolshop', clave: 'pinzas-1' })).datos;
+  expect((await api('POST', '/ia/prompt', { sistema: 'x', usuario: 'cuenta 4000500500000000455' }, token)).estado).toBe(422);
+  const r = await api('POST', '/ia/prompt', { sistema: 'Eres un QA', usuario: 'Propón 3 casos' }, token);
+  expect(r.estado).toBe(200);
+  expect(r.datos.texto).toContain('Dado');
+  expect(recibido.system).toContain('Solo trabajas sobre pruebas de software');
+  expect(recibido.system).toContain('Eres un QA');
+  expect((await api('POST', '/ia/prompt', { sistema: '', usuario: 'otra' }, token)).estado).toBe(429);
+});

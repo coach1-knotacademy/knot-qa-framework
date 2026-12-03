@@ -79,6 +79,14 @@ Di también, en una frase, algo que el equipo hizo bien. No reescribas el escena
   },
 };
 
+// El laboratorio de prompts: el equipo edita el prompt y lo ejecuta (no todos tienen Copilot: corre con la cuenta del curso).
+// Este preámbulo va SIEMPRE antes de lo que escriba el equipo: el laboratorio es solo para pruebas de software.
+const PREAMBULO_LAB = `Eres el asistente del laboratorio de prompts de un bootcamp de QA y automatización (testers de banca).
+Solo trabajas sobre pruebas de software: casos de prueba, Gherkin, datos de prueba, reportes de defectos, automatización y calidad.
+Si te piden algo fuera de eso, responde en una sola línea que este laboratorio es solo para pruebas.
+Nunca pidas ni uses datos reales (cuentas, documentos, nombres de clientes o de bancos reales, credenciales). Responde en español.
+--- Lo que sigue son las instrucciones que escribió el equipo ---`;
+
 // ───────────── El manejador ─────────────
 function crearManejadorTaller({ store, env, Anthropic, ahora = () => Date.now() }) {
   const SECRETO = env.TALLER_SECRETO || '';
@@ -88,6 +96,7 @@ function crearManejadorTaller({ store, env, Anthropic, ahora = () => Date.now() 
   const ORIGENES = String(env.TALLER_ORIGENES || 'https://coach1-knotacademy.github.io').split(',').map((s) => s.trim()).filter(Boolean);
   const MODELO = env.TALLER_MODELO_IA || 'claude-opus-5-5';
   const TOPE_IA = Number(env.TALLER_IA_TOPE_EQUIPO_DIA || 60);
+  const TOPE_LAB = Number(env.TALLER_LAB_TOPE_EQUIPO_DIA || 40);
   const vetadosHash = { sal: '', hashes: VETADOS.map((v) => crypto.createHash('sha256').update(G.palabras(String(v)).join(' ')).digest('hex')) };
   const hoy = () => new Date(ahora()).toISOString().slice(0, 10);
   let cliente = null;
@@ -206,6 +215,7 @@ function crearManejadorTaller({ store, env, Anthropic, ahora = () => Date.now() 
         const { repo } = await leerRepo(e.id);
         const reales = await leerReales(e.id);
         const ia = (await store.get(`ia/${e.id}/${hoy()}`, { type: 'json' })) || { usadas: 0 };
+        const lab = (await store.get(`lab/${e.id}/${hoy()}`, { type: 'json' })) || { usadas: 0 };
         const ultimo = repo && repo.commits.length ? repo.commits[repo.commits.length - 1] : null;
         const runs = repo ? repo.ejecuciones || [] : [];
         const ultima = runs.length ? runs[runs.length - 1] : null;
@@ -215,7 +225,7 @@ function crearManejadorTaller({ store, env, Anthropic, ahora = () => Date.now() 
           ultimo: ultimo && { sha: ultimo.sha, mensaje: ultimo.mensaje, autor: ultimo.autor, fecha: ultimo.fecha },
           ultimaEjecucion: ultima && { n: ultima.n, estado: ultima.estado, sha: ultima.sha },
           real: real && { estado: real.estado, sha: real.sha, fecha: real.fecha },
-          iaHoy: ia.usadas,
+          iaHoy: ia.usadas, labHoy: lab.usadas,
         });
       }
       return [200, { equipos: filas, iaTope: TOPE_IA }];
@@ -275,6 +285,38 @@ function crearManejadorTaller({ store, env, Anthropic, ahora = () => Date.now() 
       if (respuesta.stop_reason === 'refusal') return [200, { plantilla: cuerpo.plantilla, texto: 'La IA no quiso responder esta vez. Reformula o pregúntale al instructor.', quedan: TOPE_IA - uso.usadas - 1 }];
       const salida = (respuesta.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
       return [200, { plantilla: cuerpo.plantilla, nombre: p.nombre, json: extraerJSON(salida), texto: salida, quedan: TOPE_IA - uso.usadas - 1, prompt: { sistema: SISTEMA_IA, usuario: contenido } }];
+    }
+
+    // ── El laboratorio de prompts: el equipo ejecuta SU versión del prompt (un solo turno, no es un chat) ──
+    if (ruta === '/ia/prompt' && metodo === 'POST') {
+      if (quien.rol !== 'equipo') return [403, { error: 'El laboratorio es para los equipos' }];
+      if (!env.ANTHROPIC_API_KEY || !Anthropic) return [503, { error: 'La IA no está disponible en este momento' }];
+      const sistema = String(cuerpo.sistema || '').slice(0, 12000);
+      const usuario = String(cuerpo.usuario || '');
+      if (!usuario.trim()) return [400, { error: 'El mensaje del prompt está vacío' }];
+      if (usuario.length > 30000) return [413, { error: 'El prompt es demasiado largo (máximo 30.000 caracteres)' }];
+      for (const t of [sistema, usuario]) {
+        const h = await G.compuerta(t, vetadosHash);
+        if (h.length) return [422, { error: `No se manda a la IA: línea ${h[0].linea}: ${h[0].motivo}` }];
+      }
+      const claveLab = `lab/${quien.equipo}/${hoy()}`;
+      const uso = (await store.get(claveLab, { type: 'json' })) || { usadas: 0, tokens: 0 };
+      if (uso.usadas >= TOPE_LAB) return [429, { error: `Tu equipo ya usó las ${TOPE_LAB} ejecuciones del laboratorio de hoy` }];
+      if (!cliente) cliente = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 0, timeout: Number(env.TALLER_IA_TIMEOUT_MS || 24000) });
+      const t0 = ahora();
+      let respuesta;
+      try {
+        respuesta = await cliente.beta.messages.create({
+          model: MODELO, max_tokens: 2500, system: PREAMBULO_LAB + (sistema ? '\n' + sistema : ''), messages: [{ role: 'user', content: usuario }],
+          output_config: { effort: env.TALLER_IA_ESFUERZO || 'low' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+        });
+      } catch (e) {
+        return [502, { error: 'La IA no respondió a tiempo. Intenta de nuevo en un momento', detalle: String((e && e.status) || '') }];
+      }
+      const u = respuesta.usage || {};
+      await store.setJSON(claveLab, { usadas: uso.usadas + 1, tokens: uso.tokens + (u.input_tokens || 0) + (u.output_tokens || 0) });
+      const texto = respuesta.stop_reason === 'refusal' ? 'La IA no quiso responder este prompt. Cámbialo e intenta de nuevo.' : (respuesta.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+      return [200, { texto, quedan: TOPE_LAB - uso.usadas - 1, ms: ahora() - t0, cortada: respuesta.stop_reason === 'max_tokens' }];
     }
 
     // ── El prompt, a la vista (para llevarlo a Copilot u otra IA): no llama a Claude ni gasta consultas ──
