@@ -48,6 +48,8 @@ EQUIPOS = [
     {'id': 'equipo-4', 'nombre': 'Equipo 4 · Transferencias (Sala 2)', 'sistema': 'banco-demo', 'rango': [821, 839], 'archivo': 'especificaciones/equipo-4.feature'},
     {'id': 'equipo-5', 'nombre': 'Equipo 5 · Ingreso (Sala 3)', 'sistema': 'banco-demo', 'rango': [841, 859], 'archivo': 'especificaciones/equipo-5.feature'},
     {'id': 'equipo-6', 'nombre': 'Equipo 6 · Firma con tarjeta (Sala 4)', 'sistema': 'banco-demo', 'rango': [861, 879], 'archivo': 'especificaciones/equipo-6.feature'},
+    # La demo del instructor en clase: como el Invitado, pero con servidor (pistas y laboratorio de IA) y sin tocar la rama de un equipo.
+    {'id': 'demo', 'nombre': 'Demo del instructor (con IA)', 'sistema': 'banco-demo', 'rango': [950, 999], 'archivo': 'especificaciones/demo-instructor.feature'},
     {'id': 'invitado', 'nombre': 'Invitado (demo, sin clave)', 'sistema': 'banco-demo', 'rango': [950, 999], 'archivo': 'especificaciones/demo.feature', 'sin_clave': True},
 ]
 
@@ -196,6 +198,7 @@ Característica: Recargas a celular (demo del taller)
 # Los equipos 3 a 6 son las salas de la S9 (una regla del Banco Demo cada una): su commit 1 es el arranque de su sala,
 # con los CP de la S9 (140 a 171). En el taller cada equipo tiene su rango: el primer pipeline sale ROJO en lint
 # a propósito. Es la lección del 10: «su primer rojo es de script; el ID es el puente con la trazabilidad».
+SEMILLAS['demo'] = SEMILLAS['invitado']
 for _id, _sala in [('equipo-3', 'sala1-recargas'), ('equipo-4', 'sala2-transferencias'), ('equipo-5', 'sala3-ingreso'), ('equipo-6', 'sala4-firma')]:
     SEMILLAS[_id] = [{
         'autor': 'Instructor', 'fecha': '2026-12-03T20:00:00-05:00',

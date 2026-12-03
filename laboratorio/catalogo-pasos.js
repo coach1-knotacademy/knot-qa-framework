@@ -273,6 +273,16 @@
       },
     },
     {
+      id: 'usuario-existe', tipo: 'dado', grupo: 'Ingreso y código',
+      patrones: ['que el usuario {texto} está bloqueado en el banco', 'que el usuario {texto} existe en el banco'],
+      descripcion: 'La precondición de datos de un caso de ingreso: el usuario de práctica existe (ana, luis o bloqueado; este último está bloqueado). No hace ninguna operación: deja escrito con qué dato arranca el caso.',
+      ejemplo: 'Dado que el usuario «bloqueado» está bloqueado en el banco',
+      ejemplos: ['Dado que el usuario «ana» existe en el banco'],
+      async ejecutar(m, a) {
+        if (!['ana', 'luis', 'bloqueado'].includes(String(a.texto).toLowerCase())) fallar(`El Banco Demo no tiene el usuario «${a.texto}»: los de práctica son ana, luis y bloqueado`, 'ana, luis o bloqueado', a.texto);
+      },
+    },
+    {
       id: 'reloj', tipo: 'dado', grupo: 'Reloj de pruebas',
       patrones: ['que son las {hora}', 'son las {hora}'],
       descripcion: 'Pone el reloj de pruebas de la sesión en esa hora (la del computador no cuenta). Sin este paso, el reloj marca las 10:00 a. m.',

@@ -70,6 +70,16 @@
     "archivo": "especificaciones/equipo-6.feature"
   },
   {
+    "id": "demo",
+    "nombre": "Demo del instructor (con IA)",
+    "sistema": "banco-demo",
+    "rango": [
+      950,
+      999
+    ],
+    "archivo": "especificaciones/demo-instructor.feature"
+  },
+  {
     "id": "invitado",
     "nombre": "Invitado (demo, sin clave)",
     "sistema": "banco-demo",
