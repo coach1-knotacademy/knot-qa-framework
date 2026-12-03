@@ -76,6 +76,8 @@
   function mostrarTaller() {
     $('pantalla-entrada').hidden = true;
     $('pantalla-taller').hidden = false;
+    // Si el navegador no deja guardar (modo privado o política de la empresa), se trabaja en memoria: se avisa a la vista.
+    $('aviso-almacen').hidden = almacen === window.localStorage;
     $('chip-equipo').textContent = equipo.nombre;
     $('chip-rama').textContent = repo.rama;
     $('chip-sistema').textContent = sistema.nombre;

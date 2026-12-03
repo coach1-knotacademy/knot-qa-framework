@@ -280,6 +280,7 @@ HTML = f'''<!doctype html>
 </section>
 
 <section id="pantalla-taller" hidden>
+<p class="card c-peach" id="aviso-almacen" hidden><b>Ojo: este navegador no deja guardar.</b> Tu trabajo vive solo mientras la pestaña esté abierta. Antes de cerrarla, usa «Descargar mi rama».</p>
 <div class="cabeza">
 <span class="chip" id="chip-equipo"></span><span class="chip rama" id="chip-rama"></span><span class="chip sist" id="chip-sistema"></span><span class="chip rango" id="chip-rango"></span>
 <span class="der"><button type="button" id="exportar">Descargar mi rama</button><label class="boton-archivo">Cargar una rama<input type="file" id="importar" accept=".json,application/json"></label><button type="button" id="salir">Salir</button></span>
