@@ -1,0 +1,84 @@
+# Taller (dic.) · LA EJECUCIÓN REAL del .feature de un equipo contra la Toolshop (practicesoftwaretesting.com).
+# Trae el último commit de la rama del equipo desde el servidor del taller, lo corre con Playwright
+# (proyecto toolshop-taller: un test por caso, un test.step por paso) y deja el resultado en el taller (POST /real).
+#
+# Se dispara:
+#   - a mano (Actions → «Taller · ejecución real» → Run workflow), con el equipo (por defecto toolshop);
+#     a mano SIEMPRE corre, aunque ese commit ya tenga una ejecución real;
+#   - solo, cada 30 minutos de 6 a. m. a 11:30 p. m. en Colombia (11 a 4 UTC; GitHub puede retrasarlo): los equipos trabajan de noche.
+#     El cron NO repite un commit que ya tiene ejecución real: la Toolshop es un sitio compartido.
+#
+# Configuración (Settings → Secrets and variables → Actions):
+#   - variable TALLER_API: la dirección del servidor del taller, terminada en /taller/api;
+#   - secreto TALLER_TOKEN_CI: la clave del pipeline (la misma TALLER_TOKEN_CI del servidor).
+name: Taller · ejecución real
+
+on:
+  workflow_dispatch:
+    inputs:
+      equipo:
+        description: 'Equipo del taller (su rama)'
+        required: true
+        default: toolshop
+  schedule:
+    - cron: '*/30 0-4,11-23 * * *'
+
+permissions:
+  contents: read
+
+# Una ejecución real a la vez: no se solapan (la Toolshop es compartida). La que llega espera su turno.
+concurrency:
+  group: taller-real
+  cancel-in-progress: false
+
+jobs:
+  real:
+    # Solo en el repo del curso: las copias de los participantes no tienen el servidor ni la clave.
+    if: github.repository == 'coach1-knotacademy/knot-qa-framework'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TALLER_API: ${{ vars.TALLER_API }}
+      TALLER_TOKEN_CI: ${{ secrets.TALLER_TOKEN_CI }}
+      TALLER_EQUIPO: ${{ inputs.equipo || 'toolshop' }}
+      # Solo el cron se salta un commit que ya tiene ejecución real.
+      TALLER_SALTAR_SI_YA: ${{ github.event_name == 'schedule' && '1' || '' }}
+    steps:
+      - name: Revisar la configuración
+        id: config
+        run: |
+          if [ -n "$TALLER_API" ] && [ -n "$TALLER_TOKEN_CI" ]; then
+            echo "listo=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "::notice::Falta la variable TALLER_API o el secreto TALLER_TOKEN_CI: el cron no corre."
+            echo "listo=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Falta la variable TALLER_API o el secreto TALLER_TOKEN_CI (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        if: steps.config.outputs.listo == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.config.outputs.listo == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.config.outputs.listo == 'true'
+        run: npm ci
+      - if: steps.config.outputs.listo == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Correr el .feature del equipo contra la Toolshop
+        if: steps.config.outputs.listo == 'true'
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+        run: npx playwright test --project=toolshop-taller
+      - name: Guardar el reporte (HTML con trace y pantallazos, y el JSON que va al taller)
+        if: always() && steps.config.outputs.listo == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: taller-real-${{ env.TALLER_EQUIPO }}-${{ github.run_number }}
+          path: |
+            playwright-report/
+            reportes/taller-real/*.json
+          if-no-files-found: ignore
+          retention-days: 14

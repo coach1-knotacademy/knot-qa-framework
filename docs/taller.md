@@ -31,6 +31,12 @@ Todo queda en el navegador de quien lo usa (`localStorage`, con el prefijo `tall
 | `laboratorio/generar/generar_taller.py` | Genera la página: equipos, semillas (el commit 1 de cada equipo) y hashes |
 | `tests/gherkin/taller.spec.ts` y `tests/gherkin/gemelo-core.spec.ts` | Sus pruebas (proyecto `gherkin`) |
 
+## La ejecución real (ToolShop)
+En el navegador, el pipeline de la ToolShop llega hasta «match de pasos». La ejecución de verdad la hace `.github/workflows/taller-real.yml`: trae el último commit del equipo (`GET /repo`), corre `npx playwright test --project=toolshop-taller` (un test por caso y un `test.step` por paso, con `src/sitios/toolshop/tiendaParaElTaller.ts`) y deja el resultado en el taller (`POST /real`), con el reporte HTML como artifact.
+- **Se dispara** a mano (Actions → «Taller · ejecución real», con el `equipo`) o solo, cada 30 minutos (de 6 a. m. a 11:30 p. m. de Colombia); el cron no repite un commit que ya tiene ejecución real.
+- **Configuración** (Settings → Secrets and variables → Actions): variable `TALLER_API` (la dirección del servidor, terminada en `/taller/api`) y secreto `TALLER_TOKEN_CI` (el mismo valor de `TALLER_TOKEN_CI` en el servidor).
+- **En tu máquina**, con un archivo: `$env:TALLER_FEATURE = 'ruta\al.feature'; npx.cmd playwright test --project=toolshop-taller`. El resultado queda en `reportes/taller-real/<equipo>-<sha>.json`.
+
 ## Agregar un equipo
 Una línea en `EQUIPOS` de `generar_taller.py`, con `id`, `nombre`, `sistema` (`banco-demo`, `toolshop` o `core`), `rango` y `archivo`. Luego:
 

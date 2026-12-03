@@ -34,6 +34,15 @@ const conParaBank = process.env.KNOT_PARABANK === '1';
 if (pedidos.includes('toolshop')) process.env.KNOT_TOOLSHOP = '1';
 const conToolshop = process.env.KNOT_TOOLSHOP === '1';
 
+// Taller (dic.) · La ejecución REAL del .feature de un equipo contra la Toolshop (tests/toolshop-taller/).
+// Solo corre si se pide (--project=toolshop-taller): la corrida por defecto y la de CI no cambian.
+// TALLER_CORRIDA marca esta corrida: los procesos de Playwright la heredan y así comparten el .feature y los resultados.
+if (pedidos.includes('toolshop-taller')) {
+  process.env.KNOT_TOOLSHOP_TALLER = '1';
+  process.env.TALLER_CORRIDA ??= `${Date.now()}`;
+}
+const conToolshopTaller = process.env.KNOT_TOOLSHOP_TALLER === '1';
+
 // Kit «web real» · El sistema real (producción de un tercero) NUNCA corre por defecto ni en CI.
 // Solo existe si alguien pone SISTEMA_REAL=1 a propósito y no está en un servidor de CI.
 const conSistemaReal = process.env.SISTEMA_REAL === '1' && !process.env.CI;
@@ -49,7 +58,7 @@ if (pedidos.includes('gherkin')) process.env.KNOT_GHERKIN = '1';
 const conGherkin = process.env.KNOT_GHERKIN === '1';
 
 // Estos proyectos no usan el Banco Demo: si solo corres esos, no se inicia.
-const SIN_BANCO_DEMO = ['unidad', 'retos-s05', 'retos-s06', 'parabank', 'toolshop', 'sistema-real', 'voz'];
+const SIN_BANCO_DEMO = ['unidad', 'retos-s05', 'retos-s06', 'parabank', 'toolshop', 'toolshop-taller', 'sistema-real', 'voz'];
 const soloUnidad = pedidos.length > 0 && pedidos.every((p) => SIN_BANCO_DEMO.includes(p));
 // S6 · Fuera de "local" (AMBIENTE=qa o uat) el sistema ya existe en otro lado: no se inicia el Banco Demo.
 const sinServidorLocal = soloUnidad || entorno.nombre !== 'local';
@@ -62,6 +71,8 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'resultados.json' }]],
   // S6 · El reporte dice contra qué ambiente se corrió. Nunca la clave: el reporte se comparte.
   metadata: { ambiente: entorno.nombre, 'dirección': entorno.urlBase },
+  // Taller · Si un caso de la ejecución real no alcanzó a dejar su resultado, este cierre arma y envía el reporte igual.
+  globalTeardown: conToolshopTaller ? './tests/toolshop-taller/al-terminar.ts' : undefined,
 
   // Banco Demo: se inicia solo y no necesita internet.
   webServer: sinServidorLocal
@@ -132,6 +143,29 @@ export default defineConfig({
             screenshot: 'on' as const,
             trace: 'on' as const,
             actionTimeout: 15_000,
+          },
+        }]
+      : []),
+    // Taller (dic.) · El .feature del equipo, de verdad, contra la Toolshop: un test por caso y un test.step por paso.
+    // De a una prueba y sin reintentos (sitio compartido). Trace y pantallazo de todo: son la evidencia del equipo.
+    ...(conToolshopTaller
+      ? [{
+          name: 'toolshop-taller',
+          testDir: 'tests/toolshop-taller',
+          workers: 1,
+          retries: 0,
+          timeout: 90_000,
+          use: {
+            ...devices['Desktop Chrome'],
+            baseURL: entornoToolshop.urlBase,
+            channel: process.env.PW_CHANNEL,
+            testIdAttribute: entornoToolshop.atributoDePrueba,
+            locale: entornoToolshop.idioma,
+            screenshot: 'on' as const,
+            trace: 'on' as const,
+            actionTimeout: 15_000,
+            // Si el sitio no responde, el caso queda en rojo a los 30 s (y no se come el tiempo de todo el pipeline).
+            navigationTimeout: 30_000,
           },
         }]
       : []),

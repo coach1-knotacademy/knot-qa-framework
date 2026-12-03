@@ -20,6 +20,7 @@
     "parabank": "playwright test --project=parabank --workers=1",
     "parabank:ver": "playwright test --project=parabank --workers=1 --headed",
     "toolshop": "playwright test --project=toolshop",
+    "taller:real": "playwright test --project=toolshop-taller",
     "triage": "playwright test --project=triage",
     "gherkin": "playwright test --project=gherkin",
     "triage:sin-clave": "node scripts/generar-triage.js --sin-clave",

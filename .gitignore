@@ -27,3 +27,5 @@ voz/demo/
 
 # Local Netlify folder
 .netlify
+# Taller · la ejecución real de la ToolShop deja aquí sus reportes y descargas (se suben como artifact en CI, no al repo).
+reportes/taller-real/
