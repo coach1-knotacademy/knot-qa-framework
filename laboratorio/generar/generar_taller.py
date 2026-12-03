@@ -60,6 +60,12 @@ for e in EQUIPOS:
     if not e.get('sin_clave') and e['id'] not in privado['claves']:
         privado['claves'][e['id']] = f"{secrets.choice(PALABRAS)}-{secrets.randbelow(900) + 100}"
 assert privado['vetados'], f'Faltan los nombres vetados en {PRIVADO} (lista "vetados": palabras o pares de palabras en minúscula, sin tildes)'
+if 'instructor' not in privado['claves']:
+    privado['claves']['instructor'] = f"tablero-{secrets.randbelow(9000) + 1000}"
+if 'secreto' not in privado:
+    privado['secreto'] = secrets.token_hex(32)  # TALLER_SECRETO del servidor (firma los tokens)
+if 'token_ci' not in privado:
+    privado['token_ci'] = secrets.token_hex(24)  # TALLER_TOKEN_CI (el pipeline real lee ramas y deja resultados)
 PRIVADO.parent.mkdir(parents=True, exist_ok=True)
 PRIVADO.write_text(json.dumps(privado, ensure_ascii=False, indent=2), encoding='utf-8')
 
@@ -71,6 +77,11 @@ for e in EQUIPOS:
     pub['hash'] = None if e.get('sin_clave') else sha(sal + e['id'] + ':' + privado['claves'][e['id']])
     equipos_pub.append(pub)
 vetados = {'sal': sal, 'hashes': sorted(sha(sal + v) for v in privado['vetados'])}
+
+# El servidor del taller (taller-servidor/) conoce los equipos (sin claves): rango, sistema y archivo.
+(RAIZ / 'taller-servidor' / 'equipos.json').write_text(json.dumps([{k: e[k] for k in ('id', 'nombre', 'sistema', 'rango', 'archivo')} for e in EQUIPOS], ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+# La dirección del servidor del taller (la misma función de Netlify del demo de voz, otro camino).
+API_TALLER = 'https://knot-agente-voz-9d13.netlify.app/taller/api'
 
 # ---------- Las semillas: el commit 1 de cada equipo es lo que mandó por correo ----------
 SEMILLAS = {
@@ -182,7 +193,7 @@ const faltan = C.casos(t).flatMap((c) => c.pasos).filter((p) => !C.buscar(p.text
 if (faltan.length) { console.error('Pasos no definidos en la semilla del invitado: ' + faltan.join(' | ')); process.exit(1); }
 '''], input=SEMILLAS['invitado'][0]['texto'], text=True, cwd=RAIZ, capture_output=True)
 assert _chequeo.returncode == 0, _chequeo.stderr
-DATOS = json.dumps({'equipos': equipos_pub, 'sal': sal, 'vetados': vetados, 'semillas': SEMILLAS}, ensure_ascii=False).replace('</', '<\\/')
+DATOS = json.dumps({'equipos': equipos_pub, 'sal': sal, 'vetados': vetados, 'semillas': SEMILLAS, 'api': API_TALLER}, ensure_ascii=False).replace('</', '<\\/')
 
 CSS = css_de_la_s7() + """
 /* El taller */
@@ -236,6 +247,11 @@ ul.pasos-ej li .ic { flex:none; font:800 12px/1 var(--f-body); border:2px solid 
 .paso-cat { border:2px solid var(--ink); border-radius:12px; background:var(--surface); padding:10px 12px; margin:8px 0; }
 .paso-cat code.patron { font-size:13.5px; font-weight:600; background:var(--yellow); }
 .paso-cat .ej { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0 0; }
+.chip.modo-nube { background:#c9f2b0; } .chip.modo-local { background:#ffe08a; }
+table.tablero td, table.tablero th { font-size:14px; padding:8px 6px; } table.tablero td.n { text-align:center; font-family:var(--f-mono); }
+table.tablero td.s-ok { background:#eefbe3; } table.tablero td.s-falla { background:#ffe9e3; } table.tablero td.s-espera, table.tablero td.s-aviso { background:#fff4d6; }
+.idea-ia { font-weight:800; color:var(--morado-osc); }
+.chip.caja-sistema { background:#ffb3b3; } .chip.caja-script { background:#ffe08a; } .chip.caja-ambiente { background:var(--cyan); }
 ol.ciclo { counter-reset:t; list-style:none; padding:0; margin:8px 0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
 ol.ciclo li { counter-increment:t; background:var(--surface); border:2px solid var(--ink); border-radius:12px; padding:8px 10px; box-shadow:3px 3px 0 var(--ink); font-size:14px; }
 ol.ciclo li::before { content:counter(t); font:400 22px var(--f-display); color:var(--morado-osc); display:block; }
@@ -279,12 +295,18 @@ HTML = f'''<!doctype html>
 </form>
 </section>
 
+<section id="pantalla-tablero" hidden>
+<div class="cabeza"><h2 style="margin:0">Tablero del instructor</h2><span class="der"><button type="button" id="refrescar-tablero">Actualizar</button><button type="button" id="salir-tablero">Salir</button></span></div>
+<div class="card" id="tablero"></div>
+</section>
+
 <section id="pantalla-taller" hidden>
 <p class="card c-peach" id="aviso-almacen" hidden><b>Ojo: este navegador no deja guardar.</b> Tu trabajo vive solo mientras la pestaña esté abierta. Antes de cerrarla, usa «Descargar mi rama».</p>
 <div class="cabeza">
-<span class="chip" id="chip-equipo"></span><span class="chip rama" id="chip-rama"></span><span class="chip sist" id="chip-sistema"></span><span class="chip rango" id="chip-rango"></span>
-<span class="der"><button type="button" id="exportar">Descargar mi rama</button><label class="boton-archivo">Cargar una rama<input type="file" id="importar" accept=".json,application/json"></label><button type="button" id="salir">Salir</button></span>
+<span class="chip" id="chip-equipo"></span><span class="chip rama" id="chip-rama"></span><span class="chip sist" id="chip-sistema"></span><span class="chip rango" id="chip-rango"></span><span class="chip" id="chip-modo"></span>
+<span class="der"><button type="button" id="exportar">Descargar mi rama</button><label class="boton-archivo" id="cargar-rama">Cargar una rama<input type="file" id="importar" accept=".json,application/json"></label><button type="button" id="volver-tablero" hidden>Volver al tablero</button><button type="button" id="salir">Salir</button></span>
 </div>
+<p class="card c-lav" id="aviso-lectura" hidden><b>Solo lectura:</b> estás viendo la rama de este equipo desde el tablero. Lo que ves es lo mismo que ve el equipo.</p>
 <div class="tabs" role="tablist" aria-label="Taller">
 <button type="button" role="tab" aria-controls="panel-codigo" aria-selected="true">Código</button>
 <button type="button" role="tab" aria-controls="panel-historial" aria-selected="false" tabindex="-1">Historial</button>
@@ -312,9 +334,16 @@ HTML = f'''<!doctype html>
 <div><label for="autor"><b>Quién</b></label><input id="autor" placeholder="tu nombre"></div>
 </div>
 <button type="submit" class="grande" id="hacer-commit">Commit y push</button>
+<button type="button" id="pull" hidden>Traer cambios (git pull)</button>
 </form>
 <pre class="terminal" id="terminal-commit" aria-live="polite"></pre>
 </div>
+</div>
+<div class="card c-lav" id="ia-card" hidden>
+<p class="paso">pídele a la IA · con plantillas</p>
+<p class="nota">La IA es un colega que revisa: propone, no decide. Trabaja con el catálogo de tu sistema y nunca recibe datos reales (la compuerta lo frena antes).</p>
+<div class="barra"><button type="button" data-ia="revisar">Revisa mi Gherkin</button><button type="button" data-ia="bordes">Propón casos de borde</button><button type="button" data-ia="rojo">Explícame el último rojo</button></div>
+<div id="ia-salida" aria-live="polite"></div>
 </div>
 </div>
 

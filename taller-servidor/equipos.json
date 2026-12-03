@@ -1,0 +1,72 @@
+[
+  {
+    "id": "toolshop",
+    "nombre": "Equipo ToolShop",
+    "sistema": "toolshop",
+    "rango": [
+      601,
+      649
+    ],
+    "archivo": "especificaciones/toolshop-categorias.feature"
+  },
+  {
+    "id": "core",
+    "nombre": "Equipo Core bancario",
+    "sistema": "core",
+    "rango": [
+      751,
+      799
+    ],
+    "archivo": "especificaciones/core-cuentas.feature"
+  },
+  {
+    "id": "equipo-3",
+    "nombre": "Equipo 3 · Banco Demo",
+    "sistema": "banco-demo",
+    "rango": [
+      801,
+      819
+    ],
+    "archivo": "especificaciones/equipo-3.feature"
+  },
+  {
+    "id": "equipo-4",
+    "nombre": "Equipo 4 · Banco Demo",
+    "sistema": "banco-demo",
+    "rango": [
+      821,
+      839
+    ],
+    "archivo": "especificaciones/equipo-4.feature"
+  },
+  {
+    "id": "equipo-5",
+    "nombre": "Equipo 5 · Banco Demo",
+    "sistema": "banco-demo",
+    "rango": [
+      841,
+      859
+    ],
+    "archivo": "especificaciones/equipo-5.feature"
+  },
+  {
+    "id": "equipo-6",
+    "nombre": "Equipo 6 · Banco Demo",
+    "sistema": "banco-demo",
+    "rango": [
+      861,
+      879
+    ],
+    "archivo": "especificaciones/equipo-6.feature"
+  },
+  {
+    "id": "invitado",
+    "nombre": "Invitado (demo, sin clave)",
+    "sistema": "banco-demo",
+    "rango": [
+      950,
+      999
+    ],
+    "archivo": "especificaciones/demo.feature"
+  }
+]

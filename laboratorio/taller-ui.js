@@ -37,20 +37,78 @@
 
   // ───────────── El estado ─────────────
   let equipo = null, repo = null, sistema = null, archivo = null, corriendo = false, runVisto = null;
+  // La nube (el servidor del taller): { token, rol, version }. Sin servidor, todo queda en este navegador (modo local).
+  const API = DATOS.api || null;
+  let nube = null, soloLectura = false;
+  async function pedir(metodo, ruta, cuerpo, ms) {
+    const control = new AbortController();
+    const reloj = setTimeout(() => control.abort(), ms || 9000);
+    try {
+      const h = { 'Content-Type': 'application/json' };
+      if (nube && nube.token) h.Authorization = 'Bearer ' + nube.token;
+      const r = await fetch(API + ruta, { method: metodo, headers: h, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo), signal: control.signal });
+      let datos = null;
+      try { datos = await r.json(); } catch (e) { datos = null; }
+      return { estado: r.status, datos: datos || {} };
+    } finally { clearTimeout(reloj); }
+  }
+  /** La rama para subir: sin las ejecuciones del pipeline real (esas las guarda el servidor). */
+  const paraSubir = () => Object.assign({}, repo, { ejecuciones: repo.ejecuciones.filter((r) => r.evento !== 'pipeline real') });
+  /** git push: sube la rama si nadie la cambió desde el último pull. Devuelve { ok, motivo }. */
+  async function push() {
+    if (!nube || soloLectura) return { ok: true };
+    try {
+      const r = await pedir('PUT', '/repo', { repo: paraSubir(), base: nube.version });
+      if (r.estado === 200) { nube.version = r.datos.version; return { ok: true }; }
+      return { ok: false, motivo: r.datos.motivo || r.datos.error || 'El servidor no aceptó el push', estado: r.estado };
+    } catch (e) { return { ok: false, motivo: 'Sin conexión con el servidor: el commit queda en este navegador. Vuelve a intentar el push más tarde', estado: 0 }; }
+  }
+  /** git pull: trae la rama del servidor. Lo que tienes sin commit en el editor no se toca. */
+  async function pull() {
+    const r = await pedir('GET', '/repo' + (soloLectura ? '?equipo=' + encodeURIComponent(equipo.id) : ''));
+    if (r.estado !== 200) throw new Error(r.datos.error || 'No se pudo traer la rama');
+    if (r.datos.repo) { repo = r.datos.repo; nube.version = r.datos.version; if (!soloLectura) G.guardar(almacen, repo); }
+    return r.datos;
+  }
 
   // ───────────── Entrar ─────────────
   const selEquipo = $('equipo');
   DATOS.equipos.forEach((e) => { const o = el('option', '', e.nombre); o.value = e.id; selEquipo.appendChild(o); });
+  if (API) { const o = el('option', '', 'Instructor · tablero'); o.value = 'instructor'; selEquipo.appendChild(o); }
   async function entrar(id, clave) {
+    if (API && id !== 'invitado') {
+      let r = null;
+      try { r = await pedir('POST', '/entrar', { equipo: id, clave }); } catch (e) { r = null; }
+      if (r && r.estado === 200) {
+        nube = { token: r.datos.token, rol: r.datos.rol, version: null };
+        sesionGuardada.setItem('taller:nube', JSON.stringify({ token: nube.token, rol: nube.rol, equipo: id }));
+        if (nube.rol === 'instructor') { await mostrarTablero(); return null; }
+        return entrarEquipo(id);
+      }
+      if (r && r.estado === 401) return r.datos.error || 'Esa no es la clave del equipo';
+      // El servidor no respondió: se sigue en modo local (solo este navegador).
+    }
+    if (id === 'instructor') return 'El tablero necesita el servidor del taller y no respondió. Intenta de nuevo en un momento';
     const e = DATOS.equipos.find((x) => x.id === id);
     if (!e) return 'Elige tu equipo';
     if (e.hash) {
       const h = await G.sha256(DATOS.sal + e.id + ':' + String(clave || '').trim());
       if (h !== e.hash) return 'Esa no es la clave del equipo. La da el instructor';
     }
-    equipo = e; sistema = SISTEMAS[e.sistema] || SISTEMAS['banco-demo']; archivo = e.archivo;
+    nube = null;
+    return entrarEquipo(id);
+  }
+  /** Ya con la clave aceptada: la rama del servidor (si hay nube) o la de este navegador. Sin rama, se siembra el commit 1. */
+  async function entrarEquipo(id) {
+    const e = DATOS.equipos.find((x) => x.id === id);
+    equipo = e; sistema = SISTEMAS[e.sistema] || SISTEMAS['banco-demo']; archivo = e.archivo; soloLectura = false;
     sesionGuardada.setItem('taller:sesion', e.id);
-    repo = G.cargar(almacen, e.id);
+    repo = null;
+    if (nube) {
+      try { await pull(); } catch (err) { return err.message; }
+    } else {
+      repo = G.cargar(almacen, e.id);
+    }
     if (!repo) {
       repo = G.crearRepo(e.id);
       for (const s of (DATOS.semillas[e.id] || [])) {
@@ -58,6 +116,7 @@
         await correrPipeline(c, { silencioso: true, evento: 'semilla' });
       }
       G.guardar(almacen, repo);
+      if (nube) { const r = await push(); if (!r.ok) { try { await pull(); } catch (err) { /* sigue con la local */ } } }
     }
     mostrarTaller();
     return null;
@@ -68,7 +127,7 @@
     const error = await entrar(selEquipo.value, $('clave').value);
     if (error) $('entrar-error').textContent = error;
   });
-  $('salir').addEventListener('click', () => { sesionGuardada.removeItem('taller:sesion'); location.reload(); });
+  $('salir').addEventListener('click', () => { sesionGuardada.removeItem('taller:sesion'); sesionGuardada.removeItem('taller:nube'); location.reload(); });
 
   // ───────────── La pantalla del taller ─────────────
   const area = $('editor');
@@ -82,9 +141,17 @@
     $('chip-rama').textContent = repo.rama;
     $('chip-sistema').textContent = sistema.nombre;
     $('chip-rango').textContent = equipo.rango ? `CP-${equipo.rango[0]} a CP-${equipo.rango[1]}` : '';
+    $('chip-modo').textContent = soloLectura ? 'solo lectura (tablero)' : nube ? 'conectado · rama compartida' : 'modo local · solo este navegador';
+    $('chip-modo').className = 'chip ' + (nube ? 'modo-nube' : 'modo-local');
     $('nombre-archivo').textContent = archivo;
+    ['form-commit', 'ia-card', 'pull', 'exportar'].forEach((id) => { $(id).hidden = soloLectura || (id === 'pull' && !nube) || (id === 'ia-card' && !nube); });
+    $('cargar-rama').hidden = soloLectura;
+    $('volver-tablero').hidden = !soloLectura;
+    $('salir').hidden = soloLectura;
+    $('aviso-lectura').hidden = !soloLectura;
+    area.readOnly = soloLectura;
     const h = G.head(repo);
-    const borrador = almacen.getItem(BORRADOR());
+    const borrador = soloLectura ? null : almacen.getItem(BORRADOR());
     area.value = borrador !== null ? borrador : (h ? h.archivos[archivo] || '' : '');
     $('autor').value = almacen.getItem('taller:autor') || '';
     pintarCambios(); pintarHistorial(); pintarEjecuciones(); pintarCatalogo();
@@ -106,6 +173,7 @@
   // ───────────── Código: el editor y «cambios sin commit» ─────────────
   let temporizador = null;
   area.addEventListener('input', () => {
+    if (soloLectura) return;
     almacen.setItem(BORRADOR(), area.value);
     clearTimeout(temporizador); temporizador = setTimeout(pintarCambios, 250);
   });
@@ -175,18 +243,51 @@
       return;
     }
     linea('  ✓ sin datos reales', 't-bien');
+    if (nube) {
+      // Antes de escribir encima: ¿la rama del servidor sigue como la dejé? (si otro integrante hizo push, primero pull)
+      let remota = null;
+      try { remota = await pedir('GET', '/repo'); } catch (e) { remota = null; }
+      if (remota && remota.estado === 200 && remota.datos.version !== nube.version) {
+        linea(`! [rejected] ${repo.rama} (fetch first): otro integrante hizo push. Pulsa «Traer cambios (git pull)» y vuelve a hacer el commit; lo que escribiste sigue en el editor.`, 't-mal');
+        return;
+      }
+    }
     const c = await G.commit(repo, { autor, mensaje, archivos: { [archivo]: area.value } });
-    almacen.removeItem(BORRADOR());
-    G.guardar(almacen, repo);
     const { mas, menos } = G.contarDiff(G.diffLineas((G.padreDe(repo, c) || { archivos: {} }).archivos[archivo] || '', c.archivos[archivo]));
     linea(`[${repo.rama} ${c.sha}] ${mensaje}`, 't-bien');
     linea(` 1 archivo cambiado, ${plural(mas, 'línea agregada', 'líneas agregadas')} (+), ${plural(menos, 'línea quitada', 'líneas quitadas')} (−)`);
     linea(`$ git push origin ${repo.rama}`, 't-cmd');
-    linea(`  → el push dispara el pipeline (on: push). Míralo en la pestaña «Pipeline».`, 't-bien');
+    if (nube) {
+      const r = await push();
+      if (!r.ok) {
+        if (r.estado !== 0) {
+          repo.commits.pop(); // el commit no entró al remoto: se deshace aquí (el texto sigue en el editor)
+          linea(`! [rejected] ${r.motivo}`, 't-mal');
+          G.guardar(almacen, repo); pintarCambios(); pintarHistorial();
+          return;
+        }
+        linea(`  ! ${r.motivo}`, 't-mal');
+      } else linea(`  → subido al servidor: tu equipo ya lo ve. El push dispara el pipeline (on: push).`, 't-bien');
+    } else linea(`  → el push dispara el pipeline (on: push). Míralo en la pestaña «Pipeline».`, 't-bien');
+    almacen.removeItem(BORRADOR());
+    G.guardar(almacen, repo);
     $('mensaje').value = '';
     pintarCambios(); pintarHistorial();
     pestaña('panel-pipeline');
     await correrPipeline(c, { evento: 'push' });
+    await push(); // la ejecución también queda en el servidor
+  });
+  $('pull').addEventListener('click', async () => {
+    const terminal = $('terminal-commit');
+    terminal.textContent = '';
+    terminal.appendChild(el('span', 't-cmd', `$ git pull origin ${repo.rama}\n`));
+    try {
+      const antes = repo.commits.length;
+      await pull();
+      const nuevos = repo.commits.length - antes;
+      terminal.appendChild(el('span', 't-bien', nuevos > 0 ? `  ${plural(nuevos, 'commit nuevo', 'commits nuevos')} del equipo. Lo que tenías sin commit sigue en el editor.\n` : '  Ya estabas al día.\n'));
+      pintarCambios(); pintarHistorial(); pintarEjecuciones();
+    } catch (e) { terminal.appendChild(el('span', 't-mal', '  ' + e.message + '\n')); }
   });
 
   // ───────────── El lint del pipeline: el revisor + las reglas del equipo ─────────────
@@ -208,7 +309,7 @@
 
   async function correrPipeline(c, { silencioso, evento } = {}) {
     corriendo = true; $('hacer-commit').disabled = true; $('re-ejecutar').disabled = true;
-    const n = (repo.ejecuciones.length ? repo.ejecuciones[repo.ejecuciones.length - 1].n : 0) + 1;
+    const n = repo.ejecuciones.filter((r) => r.n < 1000).reduce((m, r) => Math.max(m, r.n), 0) + 1;
     const run = { n, sha: c.sha, mensaje: c.mensaje, autor: c.autor, evento: evento || 'push', fecha: new Date().toISOString(), sistema: sistema.nombre, estado: 'corriendo', etapas: ETAPAS.map((nombre) => ({ nombre, estado: 'pendiente', log: [], ms: 0 })), reporte: null };
     repo.ejecuciones.push(run);
     const t0 = performance.now();
@@ -299,9 +400,11 @@
   }
   $('re-ejecutar').addEventListener('click', async () => {
     const h = G.head(repo);
-    if (!h || corriendo) return;
+    if (!h || corriendo || soloLectura) return;
     await correrPipeline(h, { evento: 'manual' });
+    await push();
   });
+  const nombreRun = (r) => (r.evento === 'pipeline real' ? `#R${r.n - 1000}` : `#${r.n}`);
 
   // ── Pintar el pipeline ──
   const ICONO = { ok: '✓', aviso: '!', falla: '✗', omitida: '–', pendiente: '·', corriendo: '◌', espera: '⏸' };
@@ -314,8 +417,9 @@
       const b = el('button', 'run s-' + r.estado + (r.n === runVisto ? ' sel' : ''));
       b.type = 'button';
       b.appendChild(el('span', 'ic', ICONO[r.estado] || '·'));
-      b.appendChild(el('span', 'run-t', `#${r.n} · ${r.mensaje}`));
-      b.appendChild(el('span', 'run-m', `${r.sha} · ${r.evento === 'semilla' ? 'sembrado por el instructor' : r.evento === 'manual' ? 'a mano' : 'push'}${r.ms ? ' · ' + (r.ms / 1000).toFixed(1) + ' s' : ''}`));
+      b.appendChild(el('span', 'run-t', `${nombreRun(r)} · ${r.mensaje}`));
+      b.appendChild(el('span', 'run-m', `${r.sha} · ${r.evento === 'semilla' ? 'sembrado por el instructor' : r.evento === 'manual' ? 'a mano' : r.evento === 'pipeline real' ? 'pipeline real: Playwright en GitHub Actions' : 'push'}${r.ms ? ' · ' + (r.ms / 1000).toFixed(1) + ' s' : ''}`));
+      b.dataset.n = r.n;
       b.addEventListener('click', () => verEjecucion(r.n));
       lista.appendChild(b);
     });
@@ -324,10 +428,10 @@
     const r = repo.ejecuciones.find((x) => x.n === n);
     if (!r) return;
     runVisto = n;
-    Array.from($('ejecuciones').children).forEach((b) => b.classList.toggle('sel', b.textContent.indexOf(`#${n} ·`) > -1));
+    Array.from($('ejecuciones').children).forEach((b) => b.classList.toggle('sel', b.dataset.n === String(n)));
     const caja = $('detalle-run');
     caja.textContent = '';
-    caja.appendChild(el('h3', '', `Ejecución #${r.n} · ${NOMBRE_ESTADO[r.estado] || r.estado}`));
+    caja.appendChild(el('h3', '', `Ejecución ${nombreRun(r)} · ${NOMBRE_ESTADO[r.estado] || r.estado}`));
     caja.appendChild(el('p', 'nota', `Commit ${r.sha} «${r.mensaje}» · ${r.autor} · ${new Date(r.fecha).toLocaleString('es-CO')}`));
     const ol = el('ol', 'etapas');
     r.etapas.forEach((e) => {
@@ -506,7 +610,9 @@ pre{font:12.5px/1.5 Consolas,"Cascadia Mono",monospace;background:#1f2331;color:
     try {
       const nuevo = G.importar(await f.text(), equipo.id);
       if (!confirm(`La rama del archivo tiene ${plural(nuevo.commits.length, 'commit', 'commits')}. Reemplaza la de este navegador (${plural(repo.commits.length, 'commit', 'commits')}). ¿Seguimos?`)) return;
-      repo = nuevo; G.guardar(almacen, repo); almacen.removeItem(BORRADOR()); runVisto = null; mostrarTaller();
+      repo = nuevo; G.guardar(almacen, repo); almacen.removeItem(BORRADOR()); runVisto = null;
+      if (nube) { const r = await push(); if (!r.ok) { alert('El servidor no aceptó esa rama: ' + r.motivo); await pull(); } }
+      mostrarTaller();
     } catch (e) { alert(e.message); }
     ev.target.value = '';
   });
@@ -550,14 +656,123 @@ pre{font:12.5px/1.5 Consolas,"Cascadia Mono",monospace;background:#1f2331;color:
     almacen.setItem(BORRADOR(), area.value); pintarCambios();
   }
 
-  // ───────────── Arranque: si ya entró en esta pestaña, sigue adentro ─────────────
-  const previo = sesionGuardada.getItem('taller:sesion');
-  const sinClave = DATOS.equipos.find((e) => e.id === previo && !e.hash);
-  if (previo && DATOS.equipos.some((e) => e.id === previo)) {
-    // La clave no se guarda: con la sesión de la pestaña basta (al cerrar la pestaña hay que volver a entrar).
-    const e = DATOS.equipos.find((x) => x.id === previo);
-    equipo = e; sistema = SISTEMAS[e.sistema] || SISTEMAS['banco-demo']; archivo = e.archivo;
-    repo = G.cargar(almacen, e.id);
-    if (repo) mostrarTaller(); else if (sinClave) entrar(previo, '');
+  // ───────────── El tablero del instructor ─────────────
+  const ESTADO_CORTO = { ok: '✓ verde', falla: '✗ rojo', aviso: '! avisos', espera: '⏸ espera real', corriendo: '◌' };
+  async function mostrarTablero() {
+    $('pantalla-entrada').hidden = true; $('pantalla-taller').hidden = true; $('pantalla-tablero').hidden = false;
+    const caja = $('tablero');
+    caja.textContent = 'Cargando…';
+    const r = await pedir('GET', '/tablero');
+    caja.textContent = '';
+    if (r.estado !== 200) { caja.appendChild(el('p', 'error-entrada', r.datos.error || 'No se pudo leer el tablero')); return; }
+    const t = el('table', 'tablero');
+    const th = el('tr'); ['Equipo', 'Sistema', 'Commits', 'Último commit', 'Pipeline', 'Pipeline real', 'IA hoy', ''].forEach((x) => th.appendChild(el('th', '', x))); t.appendChild(th);
+    r.datos.equipos.forEach((e) => {
+      const tr = el('tr');
+      tr.appendChild(el('td', '', e.nombre));
+      tr.appendChild(el('td', '', e.sistema));
+      tr.appendChild(el('td', 'n', String(e.commits)));
+      tr.appendChild(el('td', '', e.ultimo ? `${e.ultimo.sha} «${e.ultimo.mensaje}» · ${e.ultimo.autor} · ${new Date(e.ultimo.fecha).toLocaleString('es-CO')}` : '—'));
+      tr.appendChild(el('td', e.ultimaEjecucion ? 's-' + e.ultimaEjecucion.estado : '', e.ultimaEjecucion ? `#${e.ultimaEjecucion.n} ${ESTADO_CORTO[e.ultimaEjecucion.estado] || e.ultimaEjecucion.estado}` : '—'));
+      tr.appendChild(el('td', e.real ? 's-' + e.real.estado : '', e.real ? `${ESTADO_CORTO[e.real.estado] || e.real.estado} · ${e.real.sha}` : '—'));
+      tr.appendChild(el('td', 'n', `${e.iaHoy}/${r.datos.iaTope}`));
+      const td = el('td'); const b = el('button', '', 'Ver la rama'); b.type = 'button'; b.disabled = !e.commits;
+      b.addEventListener('click', () => verRamaDe(e.id)); td.appendChild(b); tr.appendChild(td);
+      t.appendChild(tr);
+    });
+    caja.appendChild(t);
+    caja.appendChild(el('p', 'nota', `Actualizado: ${new Date().toLocaleTimeString('es-CO')}. Lo que cada equipo ve es lo mismo que ves aquí al abrir su rama (en solo lectura).`));
   }
+  async function verRamaDe(id) {
+    const e = DATOS.equipos.find((x) => x.id === id);
+    equipo = e; sistema = SISTEMAS[e.sistema] || SISTEMAS['banco-demo']; archivo = e.archivo; soloLectura = true; runVisto = null;
+    try { await pull(); } catch (err) { alert(err.message); return; }
+    $('pantalla-tablero').hidden = true;
+    mostrarTaller();
+  }
+  $('refrescar-tablero').addEventListener('click', mostrarTablero);
+  $('volver-tablero').addEventListener('click', () => { $('pantalla-taller').hidden = true; mostrarTablero(); });
+  $('salir-tablero').addEventListener('click', () => { sesionGuardada.removeItem('taller:nube'); sesionGuardada.removeItem('taller:sesion'); location.reload(); });
+
+  // ───────────── La IA con plantillas (en el servidor: la llave nunca llega a la página) ─────────────
+  function ultimoRojo() {
+    const runs = repo.ejecuciones.slice().reverse();
+    const r = runs.find((x) => x.estado === 'falla');
+    if (!r || !r.reporte) return null;
+    const rep = r.reporte;
+    const etapa = r.etapas.find((e) => e.estado === 'falla');
+    const resumen = { ejecucion: nombreRun(r), etapa_en_rojo: etapa ? etapa.nombre : null, commit: r.sha };
+    if (rep.ejecucion && rep.ejecucion.escenarios) resumen.escenarios_en_rojo = rep.ejecucion.escenarios.filter((e) => e.estado === 'rojo').slice(0, 4).map((e) => ({ titulo: e.titulo, pasos: e.pasos.map((p) => ({ texto: p.texto, estado: p.estado, esperado: p.esperado, obtenido: p.obtenido, mensaje: p.estado === 'rojo' ? p.mensaje : undefined })) }));
+    if (rep.match && rep.match.faltan) resumen.pasos_no_definidos = rep.match.pasos.filter((p) => !p.paso);
+    if (rep.lint && rep.lint.errores) resumen.errores_de_lint = rep.lint.lista.filter((x) => x.nivel === 'error').map((x) => x.texto);
+    return { resumen, texto: rep.texto };
+  }
+  async function preguntarIA(plantilla) {
+    const salida = $('ia-salida');
+    salida.textContent = '';
+    let texto = area.value, reporte;
+    if (plantilla === 'rojo') {
+      const u = ultimoRojo();
+      if (!u) { salida.appendChild(el('p', 'nota', 'No hay ningún rojo en tus ejecuciones. ¡Bien! (o haz un commit primero)')); return; }
+      reporte = u.resumen; texto = u.texto;
+    }
+    const vetado = await G.compuerta(texto, DATOS.vetados);
+    if (vetado.length) { salida.appendChild(el('p', 'error-entrada', `No se manda a la IA: línea ${vetado[0].linea}: ${vetado[0].motivo}`)); return; }
+    document.querySelectorAll('#ia-card button').forEach((b) => { b.disabled = true; });
+    salida.appendChild(el('p', 'nota', 'Pensando… (unos segundos)'));
+    let r;
+    try { r = await pedir('POST', '/ia', { plantilla, texto, reporte }, 45000); } catch (e) { r = { estado: 0, datos: { error: 'La IA no respondió a tiempo. Intenta de nuevo' } }; }
+    document.querySelectorAll('#ia-card button').forEach((b) => { b.disabled = false; });
+    salida.textContent = '';
+    if (r.estado !== 200) { salida.appendChild(el('p', 'error-entrada', r.datos.error || 'La IA no respondió')); return; }
+    pintarIA(salida, plantilla, r.datos);
+  }
+  function pintarIA(salida, plantilla, d) {
+    const j = d.json;
+    salida.appendChild(el('p', 'paso', `${d.nombre || 'La IA'} · sugerencias, no órdenes: tú decides`));
+    if (!j) { salida.appendChild(el('pre', 'log', d.texto || '(sin respuesta)')); }
+    else if (plantilla === 'revisar') {
+      const ul = el('ul', 'hallazgos');
+      (j.hallazgos || []).forEach((h) => { const li = el('li', 'h-aviso'); li.appendChild(el('span', 'nivel', h.linea ? `línea ${h.linea}` : '·')); const d2 = el('span', 't'); d2.appendChild(el('b', '', h.que_pasa || '')); if (h.propuesta) { d2.appendChild(el('br')); d2.appendChild(el('code', '', h.propuesta)); } li.appendChild(d2); ul.appendChild(li); });
+      salida.appendChild(ul);
+      if (j.pregunta) salida.appendChild(el('p', 'idea-ia', '¿' + String(j.pregunta).replace(/^¿|\?$/g, '') + '?'));
+    } else if (plantilla === 'bordes') {
+      (j.propuestas || []).forEach((p) => {
+        const c = el('div', 'paso-cat');
+        c.appendChild(el('p', '', p.por_que || ''));
+        c.appendChild(el('pre', 'log', p.gherkin || ''));
+        const b = el('button', '', 'Copiar al final del editor'); b.type = 'button';
+        b.addEventListener('click', () => { area.value = area.value.replace(/\s*$/, '\n\n') + (p.gherkin || '') + '\n'; almacen.setItem(BORRADOR(), area.value); pintarCambios(); });
+        c.appendChild(b); salida.appendChild(c);
+      });
+    } else if (plantilla === 'rojo') {
+      const c = el('div', 'paso-cat');
+      c.appendChild(el('p', '', '')).appendChild(el('span', 'chip caja-' + (j.caja || ''), 'caja: ' + (j.caja || '?')));
+      c.appendChild(el('p', '', j.por_que || ''));
+      if (j.evidencia) c.appendChild(el('pre', 'log', j.evidencia));
+      if (j.siguiente_paso) { const p = el('p'); p.appendChild(el('b', '', 'Siguiente paso: ')); p.appendChild(document.createTextNode(j.siguiente_paso)); c.appendChild(p); }
+      if (j.titulo_del_defecto) { const p = el('p'); p.appendChild(el('b', '', 'Título del defecto: ')); p.appendChild(el('code', '', j.titulo_del_defecto)); c.appendChild(p); }
+      salida.appendChild(c);
+    }
+    if (typeof d.quedan === 'number') salida.appendChild(el('p', 'nota', `A tu equipo le quedan ${d.quedan} consultas hoy.`));
+  }
+  document.querySelectorAll('[data-ia]').forEach((b) => b.addEventListener('click', () => preguntarIA(b.dataset.ia)));
+
+  // ───────────── Arranque: si ya entró en esta pestaña, sigue adentro ─────────────
+  (async () => {
+    const guardada = (() => { try { return JSON.parse(sesionGuardada.getItem('taller:nube') || 'null'); } catch (e) { return null; } })();
+    if (guardada && API) {
+      nube = { token: guardada.token, rol: guardada.rol, version: null };
+      if (guardada.rol === 'instructor') { await mostrarTablero(); return; }
+      const error = await entrarEquipo(guardada.equipo);
+      if (!error) return;
+      nube = null; sesionGuardada.removeItem('taller:nube');
+    }
+    const previo = sesionGuardada.getItem('taller:sesion');
+    if (previo && DATOS.equipos.some((e) => e.id === previo)) {
+      // La clave no se guarda: con la sesión de la pestaña basta (al cerrar la pestaña hay que volver a entrar).
+      const e = DATOS.equipos.find((x) => x.id === previo);
+      if (G.cargar(almacen, e.id) || !e.hash) await entrarEquipo(previo);
+    }
+  })();
 })();
