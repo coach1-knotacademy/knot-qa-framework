@@ -31,7 +31,7 @@
   },
   {
     "id": "equipo-3",
-    "nombre": "Equipo 3 · Banco Demo",
+    "nombre": "Equipo 3 · Recargas (Sala 1)",
     "sistema": "banco-demo",
     "rango": [
       801,
@@ -41,7 +41,7 @@
   },
   {
     "id": "equipo-4",
-    "nombre": "Equipo 4 · Banco Demo",
+    "nombre": "Equipo 4 · Transferencias (Sala 2)",
     "sistema": "banco-demo",
     "rango": [
       821,
@@ -51,7 +51,7 @@
   },
   {
     "id": "equipo-5",
-    "nombre": "Equipo 5 · Banco Demo",
+    "nombre": "Equipo 5 · Ingreso (Sala 3)",
     "sistema": "banco-demo",
     "rango": [
       841,
@@ -61,7 +61,7 @@
   },
   {
     "id": "equipo-6",
-    "nombre": "Equipo 6 · Banco Demo",
+    "nombre": "Equipo 6 · Firma con tarjeta (Sala 4)",
     "sistema": "banco-demo",
     "rango": [
       861,

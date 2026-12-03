@@ -321,7 +321,7 @@ def seccion_repaso():
     return f'''<section id="repaso">
 <div class="card">
 <h2>Para repasar · <span class="acc">el trace, la red y el flaky</span></h2>
-<div class="meta"><span class="chip">no se hace en clase</span><span class="chip">{hora('CI y flaky')} · una captura</span></div>
+<div class="meta"><span class="chip">no se hace en clase</span><span class="chip">{hora('El taller en 3 minutos')} · una captura</span></div>
 <p>En clase el triage se hace sobre <b>sus</b> rojos, en el ejecutor. Aquí quedan cuatro rojos de código (Playwright) con su trace, para repasar a su ritmo.</p>
 <table class="apilar"><thead><tr><th>Qué</th><th>El comando</th><th>Qué se ve</th></tr></thead><tbody>{filas}</tbody></table>
 <p class="nota">En Windows va con <code>npx.cmd</code> y <code>npm.cmd</code>. Si no puedes instalar, todo está en el reporte publicado y en las capturas.</p>
@@ -531,7 +531,7 @@ def seccion_cierre():
 </div>
 <div class="card">
 <h2>Cierre</h2>
-<div class="meta"><span class="chip">{hora('CI y flaky')}</span></div>
+<div class="meta"><span class="chip">{hora('El taller en 3 minutos')}</span></div>
 <p>{a_html(CI_FRASE)}</p>
 <p class="frase-grande">{a_html(FRASE_CIERRE)}</p>
 <p class="nota">En el repo: la ficha de hoy en <a href="{REPO}/blob/main/docs/triage.md"><code>docs/triage.md</code></a>, la firma con tarjeta en <code>especificaciones/firma-coordenadas.feature</code>, los arranques de las salas en <code>laboratorio/generar/s09_salas/</code> y los rojos de código en <code>tests/triage-s09/</code>.</p>

@@ -27,7 +27,7 @@ FRASE_REGLA = 'Antes de abrir un bug, díganme la caja y la línea que lo prueba
 FRASE_FLAKY = 'Un reintento que pasa no es un verde: es un aviso de *flaky*. Pregunten siempre cuántas pasaron al segundo intento.'
 FRASE_ENSAYO = 'Este ensayo no se califica: es la última vez que alguien les puede decir qué falta, a tiempo para arreglarlo aquí, hoy.'
 FRASE_CIERRE = ('Un rojo no es un bug hasta que sabes de quién es. Y una prueba no es tuya hasta que la puedes contar en seis minutos. '
-                'El jueves 10, cuéntenla.')
+                'El jueves 10 la llevamos al taller; el día de proyectos, la cuentan.')
 FRASE_CHAT = 'Lo que no está en el chat principal no pasó.'
 
 # ─────────────────────────── 6:00 · La línea de llegada (los grupos) ───────────────────────────
@@ -198,8 +198,9 @@ LAMINAS_S10 = [
   ('6 · El lunes', 'Qué harías el lunes en tu equipo con esto.'),
 ]
 CREDITOS_NOTA = 'Si vas por la vía de especificador, la lámina 1 lleva la línea de créditos: «Escenarios, datos y aceptación: ___ · Código de los pasos: el catálogo del curso (y el instructor, si agregó uno)».'
-FORMATO_S10 = ('Individual: unos 6 minutos más 2 de preguntas. En equipo (2 a 4 personas): unos 12 minutos más 3, y cada persona presenta su CP. '
-               'La demo es el reporte ya generado y las capturas, no una corrida en vivo.')
+FORMATO_S10 = ('El día de proyectos (la fecha la confirmo por chat): en equipo, unos 8 minutos más 3 de preguntas, y cada persona presenta su CP; '
+               'individual, unos 6 más 2. La demo es el reporte del taller ya generado y las capturas, no una corrida en vivo. '
+               'Solo sistemas de práctica, datos sintéticos y nombres neutros: una captura o un dato real anula la presentación.')
 
 # ─────────────────────────── 7:45 · Boleto de la S9 (a la vez; correctas: c, a, b, c). La 4 es un rojo nuevo ───────────────────────────
 BOLETO = [
@@ -230,8 +231,8 @@ HORARIO = [
   ('7:12', '**Su rojo y su lámina (18 min, en las mismas salas):** la falla clasificada y la lámina 4', '«Mi CP · falla · caja · evidencia»', PROYECTO_ESPECIFICADOR),
   ('7:30', 'El modelo del instructor: 3 minutos con el cronómetro en pantalla', '—', MODELO_FRASE),
   ('7:33', '**Ensayo en las mismas salas:** 90 s cada uno y 30 s de feedback', 'La tarjeta', FRASE_ENSAYO),
-  ('7:45', 'Boleto a la vez (con un rojo nuevo) · el orden de la S10 en el chat', '4 letras (c a b c)', ''),
-  ('7:52', 'CI y flaky en una captura, y cierre', '—', FRASE_CIERRE),
+  ('7:45', 'Boleto a la vez (con un rojo nuevo) · cada sala es su equipo del taller (el 10 trabajan ahí)', '4 letras (c a b c)', ''),
+  ('7:52', 'El taller en 3 minutos (Invitado): commit → pipeline por etapas = CI, y cierre', '—', FRASE_CIERRE),
   ('7:56', 'Colchón', '', 'Hasta las 8:00'),
 ]
 CI_FRASE = 'Esto lo corre una máquina en cada push: `pruebas.yml` corre `npm run verificar-clase` y deja el reporte y las evidencias. Es su job de Jenkins o de Azure DevOps.'

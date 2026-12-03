@@ -44,10 +44,10 @@ EQUIPOS = [
     {'id': 'toolshop', 'nombre': 'Equipo ToolShop', 'sistema': 'toolshop', 'rango': [601, 649], 'archivo': 'especificaciones/toolshop-categorias.feature'},
     {'id': 'core', 'nombre': 'Equipo Core bancario', 'sistema': 'core', 'rango': [751, 799], 'archivo': 'especificaciones/core-cuentas.feature'},
     {'id': 'voz', 'nombre': 'Equipo Agente de voz', 'sistema': 'voz', 'rango': [901, 949], 'archivo': 'especificaciones/agente-voz-llamadas.feature'},
-    {'id': 'equipo-3', 'nombre': 'Equipo 3 · Banco Demo', 'sistema': 'banco-demo', 'rango': [801, 819], 'archivo': 'especificaciones/equipo-3.feature'},
-    {'id': 'equipo-4', 'nombre': 'Equipo 4 · Banco Demo', 'sistema': 'banco-demo', 'rango': [821, 839], 'archivo': 'especificaciones/equipo-4.feature'},
-    {'id': 'equipo-5', 'nombre': 'Equipo 5 · Banco Demo', 'sistema': 'banco-demo', 'rango': [841, 859], 'archivo': 'especificaciones/equipo-5.feature'},
-    {'id': 'equipo-6', 'nombre': 'Equipo 6 · Banco Demo', 'sistema': 'banco-demo', 'rango': [861, 879], 'archivo': 'especificaciones/equipo-6.feature'},
+    {'id': 'equipo-3', 'nombre': 'Equipo 3 · Recargas (Sala 1)', 'sistema': 'banco-demo', 'rango': [801, 819], 'archivo': 'especificaciones/equipo-3.feature'},
+    {'id': 'equipo-4', 'nombre': 'Equipo 4 · Transferencias (Sala 2)', 'sistema': 'banco-demo', 'rango': [821, 839], 'archivo': 'especificaciones/equipo-4.feature'},
+    {'id': 'equipo-5', 'nombre': 'Equipo 5 · Ingreso (Sala 3)', 'sistema': 'banco-demo', 'rango': [841, 859], 'archivo': 'especificaciones/equipo-5.feature'},
+    {'id': 'equipo-6', 'nombre': 'Equipo 6 · Firma con tarjeta (Sala 4)', 'sistema': 'banco-demo', 'rango': [861, 879], 'archivo': 'especificaciones/equipo-6.feature'},
     {'id': 'invitado', 'nombre': 'Invitado (demo, sin clave)', 'sistema': 'banco-demo', 'rango': [950, 999], 'archivo': 'especificaciones/demo.feature', 'sin_clave': True},
 ]
 
@@ -193,15 +193,15 @@ Característica: Recargas a celular (demo del taller)
     }],
 }
 
-# Los equipos 3 a 6 (Banco Demo) arrancan con un CP de ejemplo en su rango, en verde, para modificar.
-for _e in EQUIPOS:
-    if _e['sistema'] == 'banco-demo' and _e['id'] != 'invitado':
-        _id = _e['rango'][0]
-        SEMILLAS[_e['id']] = [{
-            'autor': 'Instructor', 'fecha': '2026-12-03T20:00:00-05:00',
-            'mensaje': f'v1 · un CP de partida (CP-{_id}): cámbienlo por el suyo',
-            'texto': SEMILLAS['invitado'][0]['texto'].replace('demo del taller', 'punto de partida').replace('@CP-950', f'@CP-{_id}'),
-        }]
+# Los equipos 3 a 6 son las salas de la S9 (una regla del Banco Demo cada una): su commit 1 es el arranque de su sala,
+# con los CP de la S9 (140 a 171). En el taller cada equipo tiene su rango: el primer pipeline sale ROJO en lint
+# a propósito. Es la lección del 10: «su primer rojo es de script; el ID es el puente con la trazabilidad».
+for _id, _sala in [('equipo-3', 'sala1-recargas'), ('equipo-4', 'sala2-transferencias'), ('equipo-5', 'sala3-ingreso'), ('equipo-6', 'sala4-firma')]:
+    SEMILLAS[_id] = [{
+        'autor': 'Instructor', 'fecha': '2026-12-03T20:00:00-05:00',
+        'mensaje': 'v1 · el arranque de su sala de la S9 (con sus CP de la S9)',
+        'texto': leer(f'laboratorio/generar/s09_salas/{_sala}.feature'),
+    }]
 
 # ---------- Lo que se incrusta ----------
 REVISOR_JS = leer('laboratorio/revisor-escenarios.js')
