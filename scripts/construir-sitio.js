@@ -36,6 +36,8 @@ for (const [origen, destino] of [
   ['actividades_S8.html', 'actividades-s8.html'],
   // S9 · Triage (sistema, script o ambiente) con las capturas incrustadas, y la plantilla de las láminas de la S10.
   ['actividades_S9.html', 'actividades-s9.html'], ['laminas_s10.html', 'laminas-s10.html'], ['ejecutor_gherkin.html', 'ejecutor-gherkin.html'],
+  // Proyecto final · El taller: Gherkin → commit → pipeline → reporte, por equipo y sin instalar nada (sesion_10/council_taller_nube.md).
+  ['taller.html', 'taller.html'],
   // Kits para empezar con algo real (voz, móvil, web real, integraciones).
   ['voz.html', 'voz.html'], ['movil.html', 'movil.html'], ['web_real.html', 'web-real.html'], ['integraciones.html', 'integraciones.html'],
   ['cps.html', 'cps.html'],

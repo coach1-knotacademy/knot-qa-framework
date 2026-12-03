@@ -54,6 +54,9 @@
     operador: { re: '[A-Za-zÁÉÍÓÚáéíóúÑñ]+', a: String, ayuda: 'Claro, Movistar, Tigo o WOM (otro nombre: el banco lo rechaza)', ej: 'Claro' },
     usuario: { re: '[A-Za-zÁÉÍÓÚáéíóúÑñ]+', a: String, ayuda: 'Ana o Luis', ej: 'Ana' },
     producto: { re: 'Ahorros|Corriente', a: String, ayuda: 'Ahorros o Corriente', ej: 'Ahorros' },
+    // Taller (dic.): un valor con decimales, sin puntos de miles («20000.00», «$150,50»). {monto} lee «$20.000» como veinte mil;
+    // con {monto}, «20000.00» se leería como 2.000.000. El tipo {valor} existe para eso.
+    valor: { re: '\\$?\\s?\\d+(?:[.,]\\d{1,2})?', a: (t) => Number(t.replace(/[$\\s]/g, '').replace(',', '.')), ayuda: 'un valor con decimales, sin puntos de miles', ej: '20000.00' },
     hora: { re: '\\d{1,2}:\\d{2}(?:\\s*(?:a\\.\\s?m\\.?|p\\.\\s?m\\.?|am|pm))?', a: aHora24, ayuda: 'una hora del reloj de pruebas', ej: '8:15 p. m.' },
   };
 
@@ -72,7 +75,7 @@
    * Un patrón legible → una expresión regular.
    *   {tipo} o {nombre:tipo}  un parámetro      (a un|al)  una de varias      [ de prueba]  algo opcional
    */
-  function compilar(patron) {
+  function compilar(patron, tipos = TIPOS) {
     const nombres = [];
     let re = '';
     for (let i = 0; i < patron.length; i++) {
@@ -80,7 +83,7 @@
       if (c === '{') {
         const fin = patron.indexOf('}', i);
         const [nombre, tipo] = patron.slice(i + 1, fin).split(':').concat([]);
-        const t = TIPOS[tipo || nombre];
+        const t = tipos[tipo || nombre];
         if (!t) throw new Error(`Tipo de parámetro desconocido en «${patron}»: ${tipo || nombre}`);
         nombres.push({ nombre, tipo: t });
         re += '(' + t.re + ')';
@@ -524,8 +527,17 @@
     },
   ];
 
-  // Compilar una vez.
-  PASOS.forEach((p) => { p.compilados = p.patrones.map(compilar); });
+  // ───────────── La fábrica de catálogos (taller, dic.) ─────────────
+  /**
+   * crearCatalogo({ pasos, tipos, nuevoMundo, sistema }) arma un catálogo con su buscar, sugerir, casos y ejecutar.
+   * El del Banco Demo es el de siempre (lo que exporta este archivo); el taller arma otros con la misma máquina:
+   * el de la ToolShop (laboratorio/catalogo-toolshop.js) y el del core bancario gemelo (laboratorio/catalogo-gemelo-core.js).
+   * tipos: los parámetros extra de ese catálogo, que se suman a los de siempre.
+   */
+  function crearCatalogo({ pasos, tipos = {}, nuevoMundo: mundo = nuevoMundo, sistema = 'Banco Demo' }) {
+  const PASOS = pasos;
+  const TIPOS_DEL_CATALOGO = Object.assign({}, TIPOS, tipos);
+  PASOS.forEach((p) => { p.compilados = p.patrones.map((x) => compilar(x, TIPOS_DEL_CATALOGO)); });
 
   // ───────────── Buscar un paso, o sugerir el más parecido ─────────────
   const PALABRA = /^\s*(Dado|Dada|Dados|Dadas|Cuando|Entonces|Y|E|Pero)\b\s*/i;
@@ -618,7 +630,7 @@
         if (/^dad/.test(tipo)) tipo = 'dado';
         previo = tipo;
         const palabra = (p.texto.match(PALABRA) || ['', ''])[1];
-        return { palabra, tipo, texto: limpiar(p.texto), textoCompleto: p.texto.trim(), linea: p.linea };
+        return { palabra, tipo, texto: limpiar(p.texto), textoCompleto: p.texto.trim(), linea: p.linea, tabla: p.tabla ? p.tabla.map((f) => f.slice()) : null };
       });
       const columnas = (e.tablas.find((t) => t.columnas) || {}).columnas || [];
       const filas = [].concat(...e.tablas.map((t) => t.filas));
@@ -635,7 +647,7 @@
           salida.push(Object.assign({}, base, {
             titulo: unico(nombre(llenar(e.titulo, columnas, f.celdas)), `fila ${k + 1}`),
             fila: { numero: k + 1, linea: f.linea, valores },
-            pasos: pasos.map((p) => Object.assign({}, p, { texto: llenar(p.texto, columnas, f.celdas), textoCompleto: llenar(p.textoCompleto, columnas, f.celdas) })),
+            pasos: pasos.map((p) => Object.assign({}, p, { texto: llenar(p.texto, columnas, f.celdas), textoCompleto: llenar(p.textoCompleto, columnas, f.celdas), tabla: p.tabla ? p.tabla.map((t) => t.map((c) => llenar(c, columnas, f.celdas))) : null })),
             pendiente: null,
           }));
         });
@@ -664,7 +676,7 @@
       resultado.pasos = caso.pasos.map((p) => ({ palabra: p.palabra, texto: p.textoCompleto, linea: p.linea, estado: 'omitido' }));
       return resultado;
     }
-    const m = nuevoMundo(banco);
+    const m = mundo(banco);
     let fallo = null;
     for (const p of caso.pasos) {
       const r = { palabra: p.palabra, texto: p.textoCompleto, linea: p.linea, estado: 'verde', paso: null };
@@ -681,7 +693,8 @@
             throw new FallaDelPaso(`Paso no definido: «${p.textoCompleto}». No está en el catálogo de pasos.` + (s ? ` ¿Quisiste decir «${s.ejemplo}»?` : ''), 'un paso del catálogo', p.textoCompleto);
           }
           r.paso = hallado.paso.id;
-          await hallado.paso.ejecutar(m, hallado.args);
+          // Un paso con tabla de datos la recibe en a.tabla (las filas, con sus celdas).
+          await hallado.paso.ejecutar(m, p.tabla ? Object.assign({}, hallado.args, { tabla: p.tabla }) : hallado.args);
         });
       } catch (e) {
         if (r.estado !== 'no definido') r.estado = 'rojo';
@@ -725,7 +738,7 @@
   /** El reporte en Markdown, para pegar en Trello o Jira. */
   function aMarkdown(reporte, titulo) {
     const ICONO = { verde: '✓', rojo: '✗', 'no definido': '?', omitido: '–', pendiente: '…' };
-    const l = [`## ${titulo || 'Ejecución de Gherkin · Banco Demo'}`, '', `**${reporte.resumen.texto}**`, `Fecha: ${reporte.fecha.slice(0, 16).replace('T', ' ')} (UTC)`, ''];
+    const l = [`## ${titulo || 'Ejecución de Gherkin · ' + sistema}`, '', `**${reporte.resumen.texto}**`, `Fecha: ${reporte.fecha.slice(0, 16).replace('T', ' ')} (UTC)`, ''];
     reporte.escenarios.forEach((e) => {
       l.push(`### ${ICONO[e.estado]} ${e.titulo}` + (e.estado === 'pendiente' ? ` · sin ejecutar: ${e.mensaje}` : ''));
       if (e.etiquetas && e.etiquetas.length) l.push(`Etiquetas: ${e.etiquetas.join(' ')}`);
@@ -737,8 +750,16 @@
       });
       l.push('');
     });
-    l.push('_Ejecutado con el catálogo de pasos del Bootcamp QA (laboratorio/catalogo-pasos.js) sobre el Banco Demo de práctica._');
+    l.push(sistema === 'Banco Demo' ? '_Ejecutado con el catálogo de pasos del Bootcamp QA (laboratorio/catalogo-pasos.js) sobre el Banco Demo de práctica._' : `_Ejecutado con el catálogo de pasos del Bootcamp QA sobre ${sistema} (de práctica)._`);
     return l.join('\n');
+  }
+
+
+  const NOMBRE_TIPO = { dado: 'Dado', cuando: 'Cuando', entonces: 'Entonces' };
+  /** El catálogo para mostrarlo (la pestaña «Catálogo de pasos» y la documentación). */
+  const listar = () => PASOS.map((p) => ({ id: p.id, tipo: NOMBRE_TIPO[p.tipo], grupo: p.grupo, patrones: p.patrones.slice(), descripcion: p.descripcion, ejemplo: p.ejemplo, ejemplos: (p.ejemplos || []).slice() }));
+  const parametros = () => Object.keys(TIPOS_DEL_CATALOGO).map((k) => ({ nombre: k, ayuda: TIPOS_DEL_CATALOGO[k].ayuda, ejemplo: TIPOS_DEL_CATALOGO[k].ej }));
+  return { sistema, PASOS, listar, parametros, buscar, sugerir, casos, ejecutarCaso, ejecutar, resumir, aMarkdown };
   }
 
   // ───────────── El adaptador de la versión en línea (api-estatica.js), para el navegador ─────────────
@@ -786,12 +807,8 @@
     };
   }
 
-  const NOMBRE_TIPO = { dado: 'Dado', cuando: 'Cuando', entonces: 'Entonces' };
-  /** El catálogo para mostrarlo (la pestaña «Catálogo de pasos» y la documentación). */
-  const listar = () => PASOS.map((p) => ({ id: p.id, tipo: NOMBRE_TIPO[p.tipo], grupo: p.grupo, patrones: p.patrones.slice(), descripcion: p.descripcion, ejemplo: p.ejemplo, ejemplos: (p.ejemplos || []).slice() }));
-  const parametros = () => Object.keys(TIPOS).map((k) => ({ nombre: k, ayuda: TIPOS[k].ayuda, ejemplo: TIPOS[k].ej }));
-
-  const api = { PASOS, listar, parametros, buscar, sugerir, casos, ejecutarCaso, ejecutar, resumir, aMarkdown, bancoEnLinea, almacenEnMemoria, pesos, FallaDelPaso };
+  const banco = crearCatalogo({ pasos: PASOS });
+  const api = Object.assign({}, banco, { crearCatalogo, compilar, TIPOS, bancoEnLinea, almacenEnMemoria, pesos, FallaDelPaso });
   if (enNode) module.exports = api;
   else raiz.CatalogoDePasos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

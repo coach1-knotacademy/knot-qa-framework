@@ -226,6 +226,11 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
  * leer(texto) entrega lo que el revisor leyó, sin revisarlo: los escenarios con sus etiquetas, sus pasos
  * ({ tipo, texto, linea }) y sus tablas «Ejemplos». Lo usa el ejecutor de Gherkin (laboratorio/catalogo-pasos.js),
  * así el revisor y el ejecutor leen el mismo .feature de la misma manera.
+ *
+ * Taller (dic.): lee «Antecedentes:» (sus pasos se ponen al inicio de cada escenario, como en Cucumber) y las tablas
+ * de datos de un paso (quedan en paso.tabla). Avisa de las palabras clave que Cucumber en español no reconoce
+ * («Escenarios:», «Caracteristica» sin tilde), de las palabras que no se pueden verificar («correctamente»,
+ * «cuando corresponda», «numérico») y de los pasos que recorren menús y botones.
  */
 (function (raiz) {
   const PALABRAS = /^\s*(Dado|Dada|Dados|Dadas|Cuando|Entonces|Y|E|Pero)\b/i;
@@ -240,6 +245,12 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
   // El ID del caso: exacto, @CP- y tres dígitos. Es el puente con el reporte (-g "CP-104"), Trello y Jira.
   const ID_EXACTO = /^@CP-\d{3}$/;
   const ID_CASI = /cp/i;
+  // Taller · Lo que no se puede verificar: ¿cuál es el valor exacto que se espera?
+  const VAGO = /\b(correctamente|adecuadamente|exitosamente|satisfactoriamente|num[eé]ric[oa]|se actualiza|se procesa|lo esperado|sin errores)\b/i;
+  const SEGUN = /\b(cuando corresponda|seg[uú]n corresponda|si aplica|de ser necesario)\b/i;
+  const ALTERNATIVA = /\b(aumente o disminuya|aumenta o disminuye|aumenta\/disminuye|aumente\/disminuya|o no)\b/i;
+  // Taller · Recorrer la pantalla con palabras de menú: un aviso (el clic y el botón ya son error, arriba).
+  const PANTALLA = /((?<![\wáéíóúñ])(?:sub)?men[uú](?![\wáéíóúñ])|\bopci[oó]n\b|\bdespliega\b|\bpesta[ñn]a\b|"\s*>\s*"|»\s*>\s*«|\s>\s)/i;
 
   const marcadores = (texto) => Array.from(String(texto).matchAll(MARCADOR)).map((m) => m[1]).filter((m) => !HTML.test(m));
   const celdas = (linea) => linea.replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map((c) => c.trim());
@@ -250,6 +261,10 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
     let etiquetas = [];
     let actual = null;
     let tabla = null; // el bloque «Ejemplos» que se está leyendo
+    let fondo = null; // los pasos de «Antecedentes:», que van al inicio de cada escenario
+    let enFondo = false;
+    let ultimoPaso = null; // para colgarle su tabla de datos
+    const generales = []; // lo que es del archivo y no de un escenario (palabras clave que Cucumber no reconoce)
     lineas.forEach((cruda, i) => {
       const linea = cruda.trim();
       if (!linea || linea.startsWith('#')) return;
@@ -257,42 +272,67 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
         if (tabla) {
           if (!tabla.columnas) tabla.columnas = celdas(linea);
           else tabla.filas.push({ celdas: celdas(linea), linea: i + 1 });
+        } else if (ultimoPaso) {
+          // Una tabla de datos de un paso (sin «Ejemplos»): queda en el paso, fila por fila.
+          (ultimoPaso.tabla = ultimoPaso.tabla || []).push(celdas(linea));
         }
-        return; // una tabla de datos de un paso (sin «Ejemplos») no se revisa
+        return;
       }
+      ultimoPaso = null;
       if (linea.startsWith('@')) { etiquetas = etiquetas.concat(linea.split(/\s+/)); return; }
-      if (/^(Ejemplos|Examples|Escenarios)\s*:/i.test(linea)) {
+      const ej = linea.match(/^(Ejemplos|Examples|Escenarios)\s*:/i);
+      if (ej) {
         // Las etiquetas que estén encima de «Ejemplos» son de esa tabla, no del escenario siguiente.
         etiquetas = [];
         if (!actual) return;
-        tabla = { columnas: null, filas: [], linea: i + 1 };
+        tabla = { columnas: null, filas: [], linea: i + 1, palabra: ej[1] };
         actual.tablas.push(tabla);
         return;
       }
       tabla = null;
       const esc = linea.match(/^(Escenario|Ejemplo|Esquema del escenario|Scenario|Scenario Outline)\s*:\s*(.*)$/i);
       if (esc) {
-        actual = { titulo: esc[2] || '(sin título)', linea: i + 1, etiquetas, pasos: [], tablas: [], esquema: /^(Esquema del escenario|Scenario Outline)$/i.test(esc[1]) };
+        enFondo = false;
+        // Los pasos de «Antecedentes» van primero (copias: cada escenario tiene los suyos). El primero que los recibe los revisa.
+        const deFondo = fondo ? fondo.pasos.map((x) => Object.assign({}, x, { deFondo: true, tabla: x.tabla && x.tabla.map((f) => f.slice()) })) : [];
+        actual = { titulo: esc[2] || '(sin título)', linea: i + 1, etiquetas, pasos: deFondo, tablas: [], esquema: /^(Esquema del escenario|Scenario Outline)$/i.test(esc[1]), revisaFondo: !!(fondo && !fondo.revisado) };
+        if (fondo) fondo.revisado = true;
         escenarios.push(actual);
         etiquetas = [];
         return;
       }
-      if (/^(Característica|Caracteristica|Feature|Antecedentes|Background|Regla|Rule)\s*:/i.test(linea)) { actual = null; etiquetas = []; return; }
+      const otra = linea.match(/^(Característica|Caracteristica|Feature|Antecedentes|Background|Regla|Rule|Esquema de(?:l)? escenario|Esquema del Escenario)\s*:/i);
+      if (otra) {
+        const palabra = otra[1];
+        if (/^Caracteristica$/i.test(palabra)) generales.push({ nivel: 'error', texto: `Línea ${i + 1}: «Caracteristica» sin tilde no es una palabra de Gherkin en español: Cucumber no reconoce el archivo. Escribe «Característica:»` });
+        if (/^(Antecedentes|Background)$/i.test(palabra)) { fondo = { pasos: [], linea: i + 1, revisado: false }; enFondo = true; actual = null; etiquetas = []; return; }
+        if (/^Esquema de/i.test(palabra) && !/^Esquema del escenario$/.test(palabra)) generales.push({ nivel: 'error', texto: `Línea ${i + 1}: la palabra exacta es «Esquema del escenario:» (así la reconoce Cucumber)` });
+        if (/^(Regla|Rule|Característica|Caracteristica|Feature)$/i.test(palabra)) fondo = null; // unos Antecedentes valen hasta la siguiente Regla o Característica
+        enFondo = false; actual = null; etiquetas = []; return;
+      }
       const p = linea.match(PALABRAS);
       if (p) {
+        const paso = { tipo: p[1].toLowerCase(), texto: linea, linea: i + 1 };
+        if (enFondo && fondo) { fondo.pasos.push(paso); ultimoPaso = paso; return; }
         if (!actual) { actual = { titulo: '(pasos sin «Escenario:»)', linea: i + 1, etiquetas, pasos: [], tablas: [], esquema: false }; escenarios.push(actual); etiquetas = []; }
-        actual.pasos.push({ tipo: p[1].toLowerCase(), texto: linea, linea: i + 1 });
+        actual.pasos.push(paso);
+        ultimoPaso = paso;
       }
     });
+    escenarios.generales = generales;
     return escenarios;
   }
 
+  /** El texto de un paso con su tabla de datos (si tiene): para buscar marcadores y datos en las celdas. */
+  const conTabla = (p) => p.texto + (p.tabla ? ' ' + p.tabla.map((f) => f.join(' | ')).join(' ') : '');
+
   function revisar(texto) {
-    return leer(texto).map(evaluar);
+    const leidos = leer(texto);
+    return leidos.map((e, i) => evaluar(e, i === 0 ? leidos.generales : []));
   }
 
-  function evaluar(e) {
-    const h = [];
+  function evaluar(e, generales = []) {
+    const h = generales.slice();
     // Desde Gherkin 6, «Escenario» y «Esquema del escenario» son sinónimos: con «Ejemplos», los dos dan una prueba por fila.
     const escenarioConTabla = !e.esquema && e.tablas.length > 0;
     if (escenarioConTabla) e = Object.assign({}, e, { esquema: true });
@@ -334,15 +374,19 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
     const orden = pasos.map((p) => p.tipoReal);
     if (orden.indexOf('cuando') > -1 && orden.indexOf('dado') > orden.indexOf('cuando')) agregar('aviso', 'El «Dado» va antes del «Cuando»: primero la precondición');
     if (orden.filter((t, i) => t === 'cuando' && orden[i - 1] !== 'cuando').length > 1) agregar('aviso', 'Tiene más de un «Cuando»: ¿son dos escenarios? Si el caso lo pide (pedir código y confirmar), está bien');
-    if (pasos.length > 5) agregar('aviso', `Tiene ${pasos.length} pasos: con más de 5 suele estar contando la pantalla y no el negocio`);
+    const propios = pasos.filter((p) => !p.deFondo).length;
+    if (propios > 5) agregar('aviso', `Tiene ${propios} pasos: con más de 5 suele estar contando la pantalla y no el negocio`);
+    e.tablas.filter((t) => /^Escenarios$/i.test(t.palabra || '')).forEach((t) => agregar('error', `Línea ${t.linea}: en Gherkin en español la tabla se llama «Ejemplos:». Cucumber no reconoce «Escenarios:» y el archivo no corre`));
 
     // Los marcadores que usan los pasos (y el título, que en un Esquema también se llena con la fila).
     const usados = new Set(marcadores(e.titulo));
-    pasos.forEach((p) => marcadores(p.texto).forEach((m) => usados.add(m)));
+    pasos.forEach((p) => marcadores(conTabla(p)).forEach((m) => usados.add(m)));
     const conColumna = (m) => columnas.includes(m);
 
     pasos.forEach((p) => {
-      const suyos = marcadores(p.texto);
+      // Los pasos de «Antecedentes» se revisan una vez (en el primer escenario), no en cada uno.
+      if (p.deFondo && !e.revisaFondo) return;
+      const suyos = marcadores(conTabla(p));
       if (!e.esquema && suyos.length) {
         agregar('error', `Línea ${p.linea}: «<${suyos[0]}>» es un marcador del Esquema del escenario. Usa «Esquema del escenario:» con una tabla «Ejemplos» que tenga la columna «${suyos[0]}», o escribe el dato real (por ejemplo, $150.000)`);
         return;
@@ -354,6 +398,12 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
       if (ESPERA_FIJA.test(p.texto)) agregar('error', `Línea ${p.linea}: una espera fija no es un paso del negocio. Playwright espera solo`);
       if (CLAVE.test(p.texto)) agregar('error', `Línea ${p.linea}: la clave nunca va escrita en el escenario (sale del entorno)`);
       if (p.tipoReal === 'entonces' && !DATO.test(texto)) agregar('aviso', `Línea ${p.linea}: este «Entonces» no tiene un dato que se pueda verificar (un monto, un texto entre «comillas»)`);
+      // Lo que va entre «comillas» es un texto exacto (un mensaje del sistema): ahí «correctamente» sí es un dato.
+      const libre = p.texto.replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, '«»');
+      if (p.tipoReal === 'entonces' && VAGO.test(libre)) agregar('aviso', `Línea ${p.linea}: «${libre.match(VAGO)[0]}» no se puede verificar. ¿Cuál es el valor exacto que espera? (un saldo, un mensaje, un estado)`);
+      if (p.tipoReal === 'entonces' && ALTERNATIVA.test(libre)) agregar('aviso', `Línea ${p.linea}: un «Entonces» con dos resultados posibles («${libre.match(ALTERNATIVA)[0]}») no se puede verificar. Separa los casos: uno para cada resultado, con su dato`);
+      if (SEGUN.test(libre)) agregar('aviso', `Línea ${p.linea}: «${libre.match(SEGUN)[0]}» no es un dato. Si hay casos en que va y casos en que no, son filas (o escenarios) distintas`);
+      if (!IMPERATIVO.test(p.texto) && !TECNICO.test(texto) && PANTALLA.test(libre)) agregar('aviso', `Línea ${p.linea}: recorre la pantalla (menús, opciones). Di qué hace la persona en el negocio («consulta la cuenta…»); el camino por los menús vive en el Page Object`);
     });
 
     // El Esquema y sus Ejemplos.
@@ -372,7 +422,7 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
         });
         if (!filas.length) agregar('error', 'La tabla «Ejemplos» no tiene filas de datos: cada fila es una prueba');
         else if (!marcadores(e.titulo).length) agregar('aviso', `El título no tiene ningún <marcador>: las ${filas.length} pruebas se llamarían igual en el reporte. Pon el dato en el título (por ejemplo «…: <monto>»)`);
-        if (filas.length) agregar('ok', `Salen ${filas.length} prueba${filas.length === 1 ? '' : 's'}, una por fila de «Ejemplos»`);
+        if (filas.length) agregar('ok', filas.length === 1 ? 'Sale 1 prueba, una por fila de «Ejemplos»' : `Salen ${filas.length} pruebas, una por fila de «Ejemplos»`);
       }
     }
     if (escenarioConTabla) agregar('aviso', 'Tiene «Ejemplos» bajo un «Escenario:». Cucumber igual saca una prueba por fila (desde Gherkin 6 son sinónimos), pero escribe «Esquema del escenario:» para que quien lo lea sepa que es una plantilla');
@@ -458,6 +508,9 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
     operador: { re: '[A-Za-zÁÉÍÓÚáéíóúÑñ]+', a: String, ayuda: 'Claro, Movistar, Tigo o WOM (otro nombre: el banco lo rechaza)', ej: 'Claro' },
     usuario: { re: '[A-Za-zÁÉÍÓÚáéíóúÑñ]+', a: String, ayuda: 'Ana o Luis', ej: 'Ana' },
     producto: { re: 'Ahorros|Corriente', a: String, ayuda: 'Ahorros o Corriente', ej: 'Ahorros' },
+    // Taller (dic.): un valor con decimales, sin puntos de miles («20000.00», «$150,50»). {monto} lee «$20.000» como veinte mil;
+    // con {monto}, «20000.00» se leería como 2.000.000. El tipo {valor} existe para eso.
+    valor: { re: '\\$?\\s?\\d+(?:[.,]\\d{1,2})?', a: (t) => Number(t.replace(/[$\\s]/g, '').replace(',', '.')), ayuda: 'un valor con decimales, sin puntos de miles', ej: '20000.00' },
     hora: { re: '\\d{1,2}:\\d{2}(?:\\s*(?:a\\.\\s?m\\.?|p\\.\\s?m\\.?|am|pm))?', a: aHora24, ayuda: 'una hora del reloj de pruebas', ej: '8:15 p. m.' },
   };
 
@@ -476,7 +529,7 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
    * Un patrón legible → una expresión regular.
    *   {tipo} o {nombre:tipo}  un parámetro      (a un|al)  una de varias      [ de prueba]  algo opcional
    */
-  function compilar(patron) {
+  function compilar(patron, tipos = TIPOS) {
     const nombres = [];
     let re = '';
     for (let i = 0; i < patron.length; i++) {
@@ -484,7 +537,7 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
       if (c === '{') {
         const fin = patron.indexOf('}', i);
         const [nombre, tipo] = patron.slice(i + 1, fin).split(':').concat([]);
-        const t = TIPOS[tipo || nombre];
+        const t = tipos[tipo || nombre];
         if (!t) throw new Error(`Tipo de parámetro desconocido en «${patron}»: ${tipo || nombre}`);
         nombres.push({ nombre, tipo: t });
         re += '(' + t.re + ')';
@@ -928,8 +981,17 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
     },
   ];
 
-  // Compilar una vez.
-  PASOS.forEach((p) => { p.compilados = p.patrones.map(compilar); });
+  // ───────────── La fábrica de catálogos (taller, dic.) ─────────────
+  /**
+   * crearCatalogo({ pasos, tipos, nuevoMundo, sistema }) arma un catálogo con su buscar, sugerir, casos y ejecutar.
+   * El del Banco Demo es el de siempre (lo que exporta este archivo); el taller arma otros con la misma máquina:
+   * el de la ToolShop (laboratorio/catalogo-toolshop.js) y el del core bancario gemelo (laboratorio/catalogo-gemelo-core.js).
+   * tipos: los parámetros extra de ese catálogo, que se suman a los de siempre.
+   */
+  function crearCatalogo({ pasos, tipos = {}, nuevoMundo: mundo = nuevoMundo, sistema = 'Banco Demo' }) {
+  const PASOS = pasos;
+  const TIPOS_DEL_CATALOGO = Object.assign({}, TIPOS, tipos);
+  PASOS.forEach((p) => { p.compilados = p.patrones.map((x) => compilar(x, TIPOS_DEL_CATALOGO)); });
 
   // ───────────── Buscar un paso, o sugerir el más parecido ─────────────
   const PALABRA = /^\s*(Dado|Dada|Dados|Dadas|Cuando|Entonces|Y|E|Pero)\b\s*/i;
@@ -1022,7 +1084,7 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
         if (/^dad/.test(tipo)) tipo = 'dado';
         previo = tipo;
         const palabra = (p.texto.match(PALABRA) || ['', ''])[1];
-        return { palabra, tipo, texto: limpiar(p.texto), textoCompleto: p.texto.trim(), linea: p.linea };
+        return { palabra, tipo, texto: limpiar(p.texto), textoCompleto: p.texto.trim(), linea: p.linea, tabla: p.tabla ? p.tabla.map((f) => f.slice()) : null };
       });
       const columnas = (e.tablas.find((t) => t.columnas) || {}).columnas || [];
       const filas = [].concat(...e.tablas.map((t) => t.filas));
@@ -1039,7 +1101,7 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
           salida.push(Object.assign({}, base, {
             titulo: unico(nombre(llenar(e.titulo, columnas, f.celdas)), `fila ${k + 1}`),
             fila: { numero: k + 1, linea: f.linea, valores },
-            pasos: pasos.map((p) => Object.assign({}, p, { texto: llenar(p.texto, columnas, f.celdas), textoCompleto: llenar(p.textoCompleto, columnas, f.celdas) })),
+            pasos: pasos.map((p) => Object.assign({}, p, { texto: llenar(p.texto, columnas, f.celdas), textoCompleto: llenar(p.textoCompleto, columnas, f.celdas), tabla: p.tabla ? p.tabla.map((t) => t.map((c) => llenar(c, columnas, f.celdas))) : null })),
             pendiente: null,
           }));
         });
@@ -1068,7 +1130,7 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
       resultado.pasos = caso.pasos.map((p) => ({ palabra: p.palabra, texto: p.textoCompleto, linea: p.linea, estado: 'omitido' }));
       return resultado;
     }
-    const m = nuevoMundo(banco);
+    const m = mundo(banco);
     let fallo = null;
     for (const p of caso.pasos) {
       const r = { palabra: p.palabra, texto: p.textoCompleto, linea: p.linea, estado: 'verde', paso: null };
@@ -1085,7 +1147,8 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
             throw new FallaDelPaso(`Paso no definido: «${p.textoCompleto}». No está en el catálogo de pasos.` + (s ? ` ¿Quisiste decir «${s.ejemplo}»?` : ''), 'un paso del catálogo', p.textoCompleto);
           }
           r.paso = hallado.paso.id;
-          await hallado.paso.ejecutar(m, hallado.args);
+          // Un paso con tabla de datos la recibe en a.tabla (las filas, con sus celdas).
+          await hallado.paso.ejecutar(m, p.tabla ? Object.assign({}, hallado.args, { tabla: p.tabla }) : hallado.args);
         });
       } catch (e) {
         if (r.estado !== 'no definido') r.estado = 'rojo';
@@ -1129,7 +1192,7 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
   /** El reporte en Markdown, para pegar en Trello o Jira. */
   function aMarkdown(reporte, titulo) {
     const ICONO = { verde: '✓', rojo: '✗', 'no definido': '?', omitido: '–', pendiente: '…' };
-    const l = [`## ${titulo || 'Ejecución de Gherkin · Banco Demo'}`, '', `**${reporte.resumen.texto}**`, `Fecha: ${reporte.fecha.slice(0, 16).replace('T', ' ')} (UTC)`, ''];
+    const l = [`## ${titulo || 'Ejecución de Gherkin · ' + sistema}`, '', `**${reporte.resumen.texto}**`, `Fecha: ${reporte.fecha.slice(0, 16).replace('T', ' ')} (UTC)`, ''];
     reporte.escenarios.forEach((e) => {
       l.push(`### ${ICONO[e.estado]} ${e.titulo}` + (e.estado === 'pendiente' ? ` · sin ejecutar: ${e.mensaje}` : ''));
       if (e.etiquetas && e.etiquetas.length) l.push(`Etiquetas: ${e.etiquetas.join(' ')}`);
@@ -1141,8 +1204,16 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
       });
       l.push('');
     });
-    l.push('_Ejecutado con el catálogo de pasos del Bootcamp QA (laboratorio/catalogo-pasos.js) sobre el Banco Demo de práctica._');
+    l.push(sistema === 'Banco Demo' ? '_Ejecutado con el catálogo de pasos del Bootcamp QA (laboratorio/catalogo-pasos.js) sobre el Banco Demo de práctica._' : `_Ejecutado con el catálogo de pasos del Bootcamp QA sobre ${sistema} (de práctica)._`);
     return l.join('\n');
+  }
+
+
+  const NOMBRE_TIPO = { dado: 'Dado', cuando: 'Cuando', entonces: 'Entonces' };
+  /** El catálogo para mostrarlo (la pestaña «Catálogo de pasos» y la documentación). */
+  const listar = () => PASOS.map((p) => ({ id: p.id, tipo: NOMBRE_TIPO[p.tipo], grupo: p.grupo, patrones: p.patrones.slice(), descripcion: p.descripcion, ejemplo: p.ejemplo, ejemplos: (p.ejemplos || []).slice() }));
+  const parametros = () => Object.keys(TIPOS_DEL_CATALOGO).map((k) => ({ nombre: k, ayuda: TIPOS_DEL_CATALOGO[k].ayuda, ejemplo: TIPOS_DEL_CATALOGO[k].ej }));
+  return { sistema, PASOS, listar, parametros, buscar, sugerir, casos, ejecutarCaso, ejecutar, resumir, aMarkdown };
   }
 
   // ───────────── El adaptador de la versión en línea (api-estatica.js), para el navegador ─────────────
@@ -1190,12 +1261,8 @@ table.params td:first-child { white-space:nowrap; font-family:var(--f-mono); fon
     };
   }
 
-  const NOMBRE_TIPO = { dado: 'Dado', cuando: 'Cuando', entonces: 'Entonces' };
-  /** El catálogo para mostrarlo (la pestaña «Catálogo de pasos» y la documentación). */
-  const listar = () => PASOS.map((p) => ({ id: p.id, tipo: NOMBRE_TIPO[p.tipo], grupo: p.grupo, patrones: p.patrones.slice(), descripcion: p.descripcion, ejemplo: p.ejemplo, ejemplos: (p.ejemplos || []).slice() }));
-  const parametros = () => Object.keys(TIPOS).map((k) => ({ nombre: k, ayuda: TIPOS[k].ayuda, ejemplo: TIPOS[k].ej }));
-
-  const api = { PASOS, listar, parametros, buscar, sugerir, casos, ejecutarCaso, ejecutar, resumir, aMarkdown, bancoEnLinea, almacenEnMemoria, pesos, FallaDelPaso };
+  const banco = crearCatalogo({ pasos: PASOS });
+  const api = Object.assign({}, banco, { crearCatalogo, compilar, TIPOS, bancoEnLinea, almacenEnMemoria, pesos, FallaDelPaso });
   if (enNode) module.exports = api;
   else raiz.CatalogoDePasos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

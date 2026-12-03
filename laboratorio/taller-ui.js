@@ -1,0 +1,561 @@
+/*
+ * TALLER (dic.) · LA PÁGINA: entrar con el equipo, escribir, hacer commit, ver el pipeline y el reporte.
+ * Usa TallerGit (laboratorio/taller-git.js), el revisor, el catálogo de cada sistema y el Banco Demo en línea.
+ * Lo genera laboratorio/generar/generar_taller.py dentro de laboratorio/taller.html, con los datos de los equipos.
+ */
+(function () {
+  'use strict';
+  const G = window.TallerGit, R = window.RevisorDeEscenarios, C = window.CatalogoDePasos;
+  const DATOS = JSON.parse(document.getElementById('datos-taller').textContent);
+  const $ = (id) => document.getElementById(id);
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  function el(etiqueta, clase, texto) { const n = document.createElement(etiqueta); if (clase) n.className = clase; if (texto !== undefined) n.textContent = texto; return n; }
+  const almacen = (() => { try { localStorage.setItem('taller:prueba', '1'); localStorage.removeItem('taller:prueba'); return localStorage; } catch (e) { return C.almacenEnMemoria(); } })();
+  const sesionGuardada = (() => { try { return sessionStorage; } catch (e) { return C.almacenEnMemoria(); } })();
+
+  // ───────────── Los sistemas: qué catálogo usa cada uno y si se ejecuta aquí ─────────────
+  function bancoNuevo() {
+    const a = C.almacenEnMemoria();
+    return C.bancoEnLinea(window.crearApiEstatica(a, { esperar: () => Promise.resolve() }), a);
+  }
+  const SISTEMAS = {
+    'banco-demo': { nombre: 'Banco Demo', catalogo: C, crear: bancoNuevo, aqui: true },
+  };
+  if (window.CatalogoToolShop) {
+    const T = window.CatalogoToolShop;
+    SISTEMAS.toolshop = { nombre: 'ToolShop', catalogo: C.crearCatalogo({ pasos: T.PASOS, tipos: T.TIPOS, nuevoMundo: T.nuevoMundo, sistema: T.sistema }), crear: null, aqui: false,
+      porque: 'La ToolShop es un sitio real en internet: su menú, sus títulos y sus avisos son textos de la pantalla. Estos pasos corren con Playwright en el pipeline real (GitHub Actions), que dispara el instructor. En el navegador, el pipeline llega hasta «match de pasos».' };
+  }
+  if (window.CatalogoGemeloCore && window.GemeloCore) {
+    const K = window.CatalogoGemeloCore;
+    SISTEMAS.core = { nombre: 'Core bancario de práctica', catalogo: C.crearCatalogo({ pasos: K.PASOS, tipos: K.TIPOS || {}, nuevoMundo: K.nuevoMundo, sistema: K.sistema }), crear: () => K.crearSistema(), aqui: true };
+  } else {
+    SISTEMAS.core = { nombre: 'Core bancario de práctica', catalogo: C.crearCatalogo({ pasos: [], sistema: 'Core bancario de práctica' }), crear: null, aqui: false,
+      porque: 'El core bancario de práctica (el gemelo) todavía se está construyendo: llega en la próxima versión del taller. Mientras tanto, el pipeline revisa tu Gherkin y te dice qué pasos va a necesitar.' };
+  }
+
+  // ───────────── El estado ─────────────
+  let equipo = null, repo = null, sistema = null, archivo = null, corriendo = false, runVisto = null;
+
+  // ───────────── Entrar ─────────────
+  const selEquipo = $('equipo');
+  DATOS.equipos.forEach((e) => { const o = el('option', '', e.nombre); o.value = e.id; selEquipo.appendChild(o); });
+  async function entrar(id, clave) {
+    const e = DATOS.equipos.find((x) => x.id === id);
+    if (!e) return 'Elige tu equipo';
+    if (e.hash) {
+      const h = await G.sha256(DATOS.sal + e.id + ':' + String(clave || '').trim());
+      if (h !== e.hash) return 'Esa no es la clave del equipo. La da el instructor';
+    }
+    equipo = e; sistema = SISTEMAS[e.sistema] || SISTEMAS['banco-demo']; archivo = e.archivo;
+    sesionGuardada.setItem('taller:sesion', e.id);
+    repo = G.cargar(almacen, e.id);
+    if (!repo) {
+      repo = G.crearRepo(e.id);
+      for (const s of (DATOS.semillas[e.id] || [])) {
+        const c = await G.commit(repo, { autor: s.autor, mensaje: s.mensaje, archivos: { [archivo]: s.texto }, fecha: s.fecha, sembrado: true });
+        await correrPipeline(c, { silencioso: true, evento: 'semilla' });
+      }
+      G.guardar(almacen, repo);
+    }
+    mostrarTaller();
+    return null;
+  }
+  $('entrar').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    $('entrar-error').textContent = '';
+    const error = await entrar(selEquipo.value, $('clave').value);
+    if (error) $('entrar-error').textContent = error;
+  });
+  $('salir').addEventListener('click', () => { sesionGuardada.removeItem('taller:sesion'); location.reload(); });
+
+  // ───────────── La pantalla del taller ─────────────
+  const area = $('editor');
+  const BORRADOR = () => 'taller:borrador:' + equipo.id;
+  function mostrarTaller() {
+    $('pantalla-entrada').hidden = true;
+    $('pantalla-taller').hidden = false;
+    $('chip-equipo').textContent = equipo.nombre;
+    $('chip-rama').textContent = repo.rama;
+    $('chip-sistema').textContent = sistema.nombre;
+    $('chip-rango').textContent = equipo.rango ? `CP-${equipo.rango[0]} a CP-${equipo.rango[1]}` : '';
+    $('nombre-archivo').textContent = archivo;
+    const h = G.head(repo);
+    const borrador = almacen.getItem(BORRADOR());
+    area.value = borrador !== null ? borrador : (h ? h.archivos[archivo] || '' : '');
+    $('autor').value = almacen.getItem('taller:autor') || '';
+    pintarCambios(); pintarHistorial(); pintarEjecuciones(); pintarCatalogo();
+    const ultima = repo.ejecuciones[repo.ejecuciones.length - 1];
+    if (ultima) verEjecucion(ultima.n);
+  }
+
+  // ── Pestañas ──
+  const tabs = Array.from(document.querySelectorAll('[role=tab]'));
+  function pestaña(id) {
+    tabs.forEach((t) => {
+      const activa = t.getAttribute('aria-controls') === id;
+      t.setAttribute('aria-selected', activa ? 'true' : 'false'); t.tabIndex = activa ? 0 : -1;
+      $(t.getAttribute('aria-controls')).hidden = !activa;
+    });
+  }
+  tabs.forEach((t) => t.addEventListener('click', () => pestaña(t.getAttribute('aria-controls'))));
+
+  // ───────────── Código: el editor y «cambios sin commit» ─────────────
+  let temporizador = null;
+  area.addEventListener('input', () => {
+    almacen.setItem(BORRADOR(), area.value);
+    clearTimeout(temporizador); temporizador = setTimeout(pintarCambios, 250);
+  });
+  $('autor').addEventListener('input', () => almacen.setItem('taller:autor', $('autor').value));
+
+  function pintarDiff(destino, lineas, soloCambios) {
+    destino.textContent = '';
+    const pre = el('pre', 'diff');
+    let escondidas = 0;
+    lineas.forEach((l, k) => {
+      if (soloCambios && l.tipo === ' ') {
+        const cerca = lineas.slice(Math.max(0, k - 2), k + 3).some((x) => x.tipo !== ' ');
+        if (!cerca) { escondidas++; return; }
+      }
+      if (escondidas) { pre.appendChild(el('span', 'd-sep', `   ··· ${plural(escondidas, 'línea igual', 'líneas iguales')}\n`)); escondidas = 0; }
+      const n = l.tipo === '-' ? l.a : l.b;
+      pre.appendChild(el('span', l.tipo === '+' ? 'd-mas' : l.tipo === '-' ? 'd-menos' : 'd-igual', `${l.tipo} ${String(n).padStart(3, ' ')}  ${l.texto}\n`));
+    });
+    if (escondidas) pre.appendChild(el('span', 'd-sep', `   ··· ${plural(escondidas, 'línea igual', 'líneas iguales')}\n`));
+    destino.appendChild(pre);
+  }
+  function pintarCambios() {
+    const h = G.head(repo);
+    const antes = h ? h.archivos[archivo] || '' : '';
+    const lineas = G.diffLineas(antes, area.value);
+    const { mas, menos } = G.contarDiff(lineas);
+    const caja = $('cambios');
+    if (!mas && !menos) {
+      $('estado-git').textContent = `En la rama ${repo.rama}. No hay cambios sin commit: tu archivo es igual al último commit` + (h ? ` (${h.sha}).` : '.');
+      caja.textContent = '';
+      $('hacer-commit').disabled = true;
+      return;
+    }
+    $('estado-git').textContent = `En la rama ${repo.rama}. Cambios sin commit en ${archivo}: +${mas} −${menos}.`;
+    pintarDiff(caja, lineas, true);
+    $('hacer-commit').disabled = corriendo;
+  }
+
+  // ── Revisar sin commit (lint local) ──
+  $('revisar').addEventListener('click', () => {
+    const { errores, avisos, lista } = lint(area.value);
+    const s = $('salida-revisar');
+    s.textContent = '';
+    s.appendChild(el('p', errores ? 'resumen r-error' : avisos ? 'resumen r-aviso' : 'resumen r-ok', `Revisión local: ${plural(errores, 'error', 'errores')}, ${plural(avisos, 'aviso', 'avisos')}. (El pipeline hace esta misma revisión.)`));
+    const ul = el('ul', 'hallazgos');
+    lista.forEach((x) => { const li = el('li', 'h-' + x.nivel); li.appendChild(el('span', 'nivel', (x.nivel === 'ok' ? '✓ ' : x.nivel === 'aviso' ? '! ' : '✗ ') + x.nivel)); li.appendChild(el('span', 't', x.texto)); ul.appendChild(li); });
+    s.appendChild(ul);
+  });
+
+  // ── Commit (y push): la compuerta, el commit y el pipeline ──
+  $('form-commit').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (corriendo) return;
+    const mensaje = $('mensaje').value.trim();
+    const autor = $('autor').value.trim() || equipo.nombre;
+    const terminal = $('terminal-commit');
+    terminal.textContent = '';
+    const linea = (t, clase) => terminal.appendChild(el('span', clase || '', t + '\n'));
+    linea(`$ git commit -m "${mensaje}"`, 't-cmd');
+    if (mensaje.length < 8) { linea('error: el mensaje del commit dice QUÉ cambió y POR QUÉ (mínimo 8 letras). Ejemplo: «CP-601: el idioma va en el Dado»', 't-mal'); return; }
+    if (!G.hayCambios(repo, { [archivo]: area.value })) { linea('nada para hacer commit: el archivo es igual al último commit', 't-mal'); return; }
+    linea('pre-commit: compuerta de datos reales…');
+    const vetado = await G.compuerta(area.value, DATOS.vetados);
+    if (vetado.length) {
+      vetado.forEach((v) => linea(`  ✗ línea ${v.linea}: ${v.motivo}`, 't-mal'));
+      linea('pre-commit: RECHAZADO. El commit no se hizo. Una vez en el historial, un dato real queda para siempre (aunque lo borres después).', 't-mal');
+      return;
+    }
+    linea('  ✓ sin datos reales', 't-bien');
+    const c = await G.commit(repo, { autor, mensaje, archivos: { [archivo]: area.value } });
+    almacen.removeItem(BORRADOR());
+    G.guardar(almacen, repo);
+    const { mas, menos } = G.contarDiff(G.diffLineas((G.padreDe(repo, c) || { archivos: {} }).archivos[archivo] || '', c.archivos[archivo]));
+    linea(`[${repo.rama} ${c.sha}] ${mensaje}`, 't-bien');
+    linea(` 1 archivo cambiado, ${plural(mas, 'línea agregada', 'líneas agregadas')} (+), ${plural(menos, 'línea quitada', 'líneas quitadas')} (−)`);
+    linea(`$ git push origin ${repo.rama}`, 't-cmd');
+    linea(`  → el push dispara el pipeline (on: push). Míralo en la pestaña «Pipeline».`, 't-bien');
+    $('mensaje').value = '';
+    pintarCambios(); pintarHistorial();
+    pestaña('panel-pipeline');
+    await correrPipeline(c, { evento: 'push' });
+  });
+
+  // ───────────── El lint del pipeline: el revisor + las reglas del equipo ─────────────
+  function lint(texto) {
+    const revision = R.revisar(texto);
+    const lista = [];
+    if (!revision.length) lista.push({ nivel: 'error', texto: 'No encontré ningún «Escenario:» ni «Esquema del escenario:»' });
+    G.reglasDelEquipo(revision, equipo).forEach((x) => lista.push(x));
+    revision.forEach((e) => e.hallazgos.forEach((x) => { if (x.nivel !== 'ok' || /^(Salen|Sale) /.test(x.texto)) lista.push(Object.assign({}, x, { texto: `«${e.titulo}» · ${x.texto}` })); }));
+    const errores = lista.filter((x) => x.nivel === 'error').length;
+    const avisos = lista.filter((x) => x.nivel === 'aviso').length;
+    const pruebas = revision.reduce((n, e) => n + e.pruebas, 0);
+    return { revision, lista, errores, avisos, pruebas };
+  }
+
+  // ───────────── El pipeline ─────────────
+  const ETAPAS = ['Checkout', 'Lint · revisor de escenarios', 'Match de pasos', 'Ejecución', 'Reporte'];
+  const reloj = (t0) => { const ms = Math.round(performance.now() - t0); return `[${String(Math.floor(ms / 1000)).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}]`; };
+
+  async function correrPipeline(c, { silencioso, evento } = {}) {
+    corriendo = true; $('hacer-commit').disabled = true; $('re-ejecutar').disabled = true;
+    const n = (repo.ejecuciones.length ? repo.ejecuciones[repo.ejecuciones.length - 1].n : 0) + 1;
+    const run = { n, sha: c.sha, mensaje: c.mensaje, autor: c.autor, evento: evento || 'push', fecha: new Date().toISOString(), sistema: sistema.nombre, estado: 'corriendo', etapas: ETAPAS.map((nombre) => ({ nombre, estado: 'pendiente', log: [], ms: 0 })), reporte: null };
+    repo.ejecuciones.push(run);
+    const t0 = performance.now();
+    const pausa = silencioso ? 0 : 450;
+    const pintar = () => { if (!silencioso) { pintarEjecuciones(); verEjecucion(run.n); } };
+    const etapa = async (i, fn) => {
+      const e = run.etapas[i];
+      e.estado = 'corriendo'; pintar();
+      const t = performance.now();
+      const log = (texto) => { e.log.push(`${reloj(t0)} ${texto}`); };
+      await espera(pausa);
+      try { e.estado = (await fn(log)) || 'ok'; } catch (err) { e.estado = 'falla'; log('✗ El pipeline se detuvo: ' + err.message); }
+      e.ms = Math.round(performance.now() - t);
+      pintar();
+      return e.estado;
+    };
+    const texto = c.archivos[archivo] || '';
+    const rep = { equipo: equipo.nombre, rama: repo.rama, sistema: sistema.nombre, commit: { sha: c.sha, mensaje: c.mensaje, autor: c.autor, fecha: c.fecha }, archivo, texto, lint: null, match: null, ejecucion: null };
+    const omitirDesde = (i, porque) => { for (let k = i; k < run.etapas.length - 1; k++) { run.etapas[k].estado = 'omitida'; run.etapas[k].log.push(porque); } };
+
+    await etapa(0, (log) => {
+      log(`Rama ${repo.rama} · commit ${c.sha} «${c.mensaje}» · autor: ${c.autor}`);
+      log(`${archivo}: ${plural(texto.split('\n').length, 'línea', 'líneas')}`);
+      log(`Sistema bajo prueba: ${sistema.nombre}`);
+    });
+    const estadoLint = await etapa(1, (log) => {
+      const l = lint(texto);
+      rep.lint = { errores: l.errores, avisos: l.avisos, pruebas: l.pruebas, lista: l.lista };
+      log(`Revisor de escenarios: ${plural(l.revision.length, 'escenario', 'escenarios')} · ${l.pruebas === 1 ? 'sale 1 prueba' : 'salen ' + l.pruebas + ' pruebas'}`);
+      l.lista.forEach((x) => log(`${x.nivel === 'error' ? '✗ error' : x.nivel === 'aviso' ? '! aviso' : '✓'}  ${x.texto}`));
+      log(l.errores ? `✗ ${plural(l.errores, 'error', 'errores')}: el pipeline se detiene aquí (falla rápido: no se ejecuta lo que está mal escrito)` : `✓ Sin errores${l.avisos ? ` (con ${plural(l.avisos, 'aviso', 'avisos')}: léelos)` : ''}`);
+      return l.errores ? 'falla' : l.avisos ? 'aviso' : 'ok';
+    });
+    let estadoMatch = 'omitida';
+    if (estadoLint === 'falla') omitirDesde(2, 'No corrió: el lint falló.');
+    else {
+      estadoMatch = await etapa(2, (log) => {
+        const cat = sistema.catalogo;
+        const casos = cat.casos(texto);
+        const vistos = new Set();
+        const filas = [];
+        let faltan = 0;
+        log(`Catálogo de pasos de ${sistema.nombre}: ${plural(cat.PASOS.length, 'paso', 'pasos')}`);
+        casos.forEach((caso) => caso.pasos.forEach((p) => {
+          const hallado = cat.buscar(p.texto, p.tipo);
+          const clave = (hallado ? hallado.paso.id : 'x') + '|' + p.linea;
+          if (vistos.has(clave)) return;
+          vistos.add(clave);
+          if (hallado) { filas.push({ linea: p.linea, texto: p.textoCompleto, paso: hallado.paso.id }); log(`✓ línea ${p.linea}: ${p.textoCompleto}  →  ${hallado.paso.id}`); }
+          else {
+            faltan++;
+            const s = cat.PASOS.length ? cat.sugerir(p.texto) : null;
+            filas.push({ linea: p.linea, texto: p.textoCompleto, paso: null, sugerencia: s ? s.ejemplo : null });
+            log(`? línea ${p.linea}: ${p.textoCompleto}  →  paso no definido` + (s ? `. ¿Quisiste decir «${s.ejemplo}»?` : ''));
+          }
+        }));
+        rep.match = { pasos: filas, faltan };
+        log(faltan ? `✗ ${plural(faltan, 'paso no definido', 'pasos no definidos')}. Escríbelos como los del catálogo (pestaña «Catálogo de pasos»), o repórtalo como hallazgo de testabilidad: «este paso no existe y lo necesito»` : '✓ Todos los pasos están en el catálogo');
+        return faltan ? 'falla' : 'ok';
+      });
+      if (estadoMatch === 'falla') omitirDesde(3, 'No corrió: hay pasos no definidos.');
+      else {
+        await etapa(3, async (log) => {
+          if (!sistema.aqui) { log(sistema.porque); rep.ejecucion = { espera: sistema.porque }; return 'espera'; }
+          log(`Cada escenario (y cada fila de Ejemplos) corre con un ${sistema.nombre} nuevo, en la memoria de esta página.`);
+          const reporte = await sistema.catalogo.ejecutar(texto, () => sistema.crear(), {
+            alTerminar: (r) => {
+              log(`${r.estado === 'verde' ? '✓' : r.estado === 'rojo' ? '✗' : '…'} ${r.titulo}`);
+              if (r.estado === 'rojo') r.mensaje.split('\n').forEach((x) => log('    ' + x));
+            },
+          });
+          rep.ejecucion = reporte;
+          log(reporte.resumen.texto);
+          return reporte.resumen.rojos ? 'falla' : 'ok';
+        });
+      }
+    }
+    await etapa(4, (log) => { log('Reporte armado: pestaña «Reporte» (se puede descargar en HTML o copiar para Trello y Jira).'); });
+    const estados = run.etapas.map((e) => e.estado);
+    run.estado = estados.includes('falla') ? 'falla' : estados.includes('espera') ? 'espera' : 'ok';
+    run.ms = Math.round(performance.now() - t0);
+    rep.run = { n: run.n, estado: run.estado, etapas: run.etapas.map((e) => ({ nombre: e.nombre, estado: e.estado, ms: e.ms })) };
+    run.reporte = rep;
+    G.guardar(almacen, repo);
+    corriendo = false; $('re-ejecutar').disabled = false;
+    if (!silencioso) { pintarEjecuciones(); verEjecucion(run.n); pintarHistorial(); pintarCambios(); }
+    return run;
+  }
+  $('re-ejecutar').addEventListener('click', async () => {
+    const h = G.head(repo);
+    if (!h || corriendo) return;
+    await correrPipeline(h, { evento: 'manual' });
+  });
+
+  // ── Pintar el pipeline ──
+  const ICONO = { ok: '✓', aviso: '!', falla: '✗', omitida: '–', pendiente: '·', corriendo: '◌', espera: '⏸' };
+  const NOMBRE_ESTADO = { ok: 'en verde', aviso: 'con avisos', falla: 'en rojo', omitida: 'omitida', pendiente: 'pendiente', corriendo: 'corriendo…', espera: 'espera el pipeline real' };
+  function pintarEjecuciones() {
+    const lista = $('ejecuciones');
+    lista.textContent = '';
+    if (!repo.ejecuciones.length) { lista.appendChild(el('p', 'nota', 'Todavía no hay ejecuciones: haz tu primer commit.')); return; }
+    repo.ejecuciones.slice().reverse().forEach((r) => {
+      const b = el('button', 'run s-' + r.estado + (r.n === runVisto ? ' sel' : ''));
+      b.type = 'button';
+      b.appendChild(el('span', 'ic', ICONO[r.estado] || '·'));
+      b.appendChild(el('span', 'run-t', `#${r.n} · ${r.mensaje}`));
+      b.appendChild(el('span', 'run-m', `${r.sha} · ${r.evento === 'semilla' ? 'sembrado por el instructor' : r.evento === 'manual' ? 'a mano' : 'push'}${r.ms ? ' · ' + (r.ms / 1000).toFixed(1) + ' s' : ''}`));
+      b.addEventListener('click', () => verEjecucion(r.n));
+      lista.appendChild(b);
+    });
+  }
+  function verEjecucion(n) {
+    const r = repo.ejecuciones.find((x) => x.n === n);
+    if (!r) return;
+    runVisto = n;
+    Array.from($('ejecuciones').children).forEach((b) => b.classList.toggle('sel', b.textContent.indexOf(`#${n} ·`) > -1));
+    const caja = $('detalle-run');
+    caja.textContent = '';
+    caja.appendChild(el('h3', '', `Ejecución #${r.n} · ${NOMBRE_ESTADO[r.estado] || r.estado}`));
+    caja.appendChild(el('p', 'nota', `Commit ${r.sha} «${r.mensaje}» · ${r.autor} · ${new Date(r.fecha).toLocaleString('es-CO')}`));
+    const ol = el('ol', 'etapas');
+    r.etapas.forEach((e) => {
+      const li = el('li', 'etapa s-' + e.estado);
+      const det = el('details');
+      if (e.estado === 'falla' || e.estado === 'corriendo' || e.estado === 'espera') det.open = true;
+      const sum = el('summary');
+      sum.appendChild(el('span', 'ic', ICONO[e.estado]));
+      sum.appendChild(el('b', '', e.nombre));
+      sum.appendChild(el('span', 'dur', e.estado === 'corriendo' ? 'corriendo…' : e.ms ? (e.ms / 1000).toFixed(1) + ' s' : NOMBRE_ESTADO[e.estado]));
+      det.appendChild(sum);
+      if (e.log.length) det.appendChild(el('pre', 'log', e.log.join('\n')));
+      li.appendChild(det);
+      ol.appendChild(li);
+    });
+    caja.appendChild(ol);
+    pintarReporte(r);
+  }
+
+  // ───────────── Historial (git log) ─────────────
+  function pintarHistorial() {
+    const ul = $('historial');
+    ul.textContent = '';
+    repo.commits.slice().reverse().forEach((c, k) => {
+      const run = repo.ejecuciones.slice().reverse().find((r) => r.sha === c.sha);
+      const d = G.diffDelCommit(repo, c);
+      const mas = d.reduce((s, x) => s + x.mas, 0), menos = d.reduce((s, x) => s + x.menos, 0);
+      const li = el('li', 'commit');
+      const b = el('button', 'commit-b');
+      b.type = 'button';
+      b.appendChild(el('code', 'sha', c.sha));
+      b.appendChild(el('span', 'c-msg', c.mensaje + (k === 0 ? '  (HEAD)' : '')));
+      b.appendChild(el('span', 'c-meta', `${c.autor}${c.sembrado ? ' · sembrado' : ''} · ${new Date(c.fecha).toLocaleString('es-CO')} · +${mas} −${menos}`));
+      if (run) b.appendChild(el('span', 'insig s-' + run.estado, `${ICONO[run.estado]} pipeline #${run.n}`));
+      b.addEventListener('click', () => verCommit(c));
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+    if (repo.commits.length) verCommit(G.head(repo));
+  }
+  function verCommit(c) {
+    const caja = $('detalle-commit');
+    caja.textContent = '';
+    const p = G.padreDe(repo, c);
+    caja.appendChild(el('h3', '', `commit ${c.sha}`));
+    caja.appendChild(el('p', 'nota', `${c.autor} · ${new Date(c.fecha).toLocaleString('es-CO')} · padre: ${p ? p.sha : '(ninguno: es el primero)'}`));
+    caja.appendChild(el('p', '', c.mensaje));
+    G.diffDelCommit(repo, c).forEach((d) => {
+      caja.appendChild(el('p', 'nota', `${d.archivo}${d.nuevo ? ' (archivo nuevo)' : ''}: +${d.mas} −${d.menos}`));
+      const div = el('div');
+      pintarDiff(div, d.lineas, !d.nuevo);
+      caja.appendChild(div);
+    });
+    const barra = el('div', 'barra');
+    const volver = el('button', '', 'Llevar esta versión al editor');
+    volver.type = 'button';
+    volver.addEventListener('click', () => {
+      area.value = c.archivos[archivo] || '';
+      almacen.setItem(BORRADOR(), area.value);
+      pintarCambios(); pestaña('panel-codigo');
+      $('estado-git').textContent += ` (Trajiste la versión ${c.sha}: si haces commit, queda como un commit nuevo encima, igual que «git revert».)`;
+    });
+    barra.appendChild(volver);
+    caja.appendChild(barra);
+  }
+
+  // ───────────── El reporte ─────────────
+  function pintarReporte(run) {
+    const caja = $('reporte');
+    caja.textContent = '';
+    const rep = run.reporte;
+    $('descargar-reporte').disabled = !rep; $('copiar-reporte').disabled = !rep;
+    if (!rep) { caja.appendChild(el('p', 'nota', 'El reporte sale cuando termina el pipeline.')); return; }
+    caja.appendChild(el('p', 'resumen ' + (run.estado === 'ok' ? 'r-ok' : run.estado === 'falla' ? 'r-error' : 'r-aviso'), resumenRun(run)));
+    if (rep.ejecucion && rep.ejecucion.escenarios) rep.ejecucion.escenarios.forEach((r) => caja.appendChild(tarjetaEscenario(r)));
+    else if (rep.ejecucion && rep.ejecucion.espera) caja.appendChild(el('p', 'nota', rep.ejecucion.espera));
+    if (rep.match && rep.match.faltan) {
+      caja.appendChild(el('h4', '', 'Pasos no definidos'));
+      const ul = el('ul', 'hallazgos');
+      rep.match.pasos.filter((p) => !p.paso).forEach((p) => { const li = el('li', 'h-error'); li.appendChild(el('span', 't', `Línea ${p.linea}: ${p.texto}` + (p.sugerencia ? ` · ¿Quisiste decir «${p.sugerencia}»?` : ''))); ul.appendChild(li); });
+      caja.appendChild(ul);
+    }
+    if (rep.lint && rep.lint.lista.length) {
+      caja.appendChild(el('h4', '', 'La revisión (lint)'));
+      const ul = el('ul', 'hallazgos');
+      rep.lint.lista.forEach((x) => { const li = el('li', 'h-' + x.nivel); li.appendChild(el('span', 'nivel', (x.nivel === 'ok' ? '✓ ' : x.nivel === 'aviso' ? '! ' : '✗ ') + x.nivel)); li.appendChild(el('span', 't', x.texto)); ul.appendChild(li); });
+      caja.appendChild(ul);
+    }
+  }
+  function resumenRun(run) {
+    const rep = run.reporte;
+    if (run.estado === 'ok') return `Pipeline #${run.n} en verde · ${rep.ejecucion && rep.ejecucion.resumen ? rep.ejecucion.resumen.texto : ''}`;
+    const enRojo = run.etapas.find((e) => e.estado === 'falla');
+    if (enRojo) return `Pipeline #${run.n} en rojo en «${enRojo.nombre}»` + (rep.ejecucion && rep.ejecucion.resumen ? ` · ${rep.ejecucion.resumen.texto}` : '');
+    return `Pipeline #${run.n}: revisado y con todos los pasos en el catálogo. La ejecución espera el pipeline real.`;
+  }
+  const ICONO_PASO = { verde: '✓', rojo: '✗', 'no definido': '?', omitido: '–' };
+  function tarjetaEscenario(r) {
+    const caja = el('div', 'esc e-' + r.estado);
+    caja.appendChild(el('h4', '', (r.estado === 'verde' ? '✓ ' : r.estado === 'rojo' ? '✗ ' : '… ') + r.titulo));
+    const chips = el('div', 'chips');
+    [r.estado === 'pendiente' ? 'sin ejecutar' : 'en ' + r.estado, 'línea ' + r.linea].concat(r.fila ? ['fila ' + r.fila.numero + ' de Ejemplos'] : []).concat(r.etiquetas || []).forEach((t) => chips.appendChild(el('span', 'chip', t)));
+    caja.appendChild(chips);
+    if (r.estado === 'pendiente') caja.appendChild(el('p', 'nota', r.mensaje));
+    const ul = el('ul', 'pasos-ej');
+    r.pasos.forEach((p) => {
+      const li = el('li', 'p-' + p.estado.replace(' ', '-'));
+      li.appendChild(el('span', 'ic', ICONO_PASO[p.estado] || '–'));
+      const d = el('div'); d.appendChild(el('div', 'tx', p.texto));
+      if (p.estado === 'rojo') {
+        const vs = el('div', 'vs');
+        if (p.esperado !== undefined) { vs.appendChild(el('b', '', 'Esperado')); vs.appendChild(el('span', '', String(p.esperado))); vs.appendChild(el('b', '', 'Obtenido')); vs.appendChild(el('span', '', String(p.obtenido))); }
+        else { vs.appendChild(el('b', '', 'Falla')); vs.appendChild(el('span', '', p.mensaje)); }
+        d.appendChild(vs);
+      }
+      li.appendChild(d); ul.appendChild(li);
+    });
+    caja.appendChild(ul);
+    return caja;
+  }
+
+  // ── Descargar el reporte en HTML (un archivo que abre solo, sin internet) ──
+  const esc = (t) => String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function reporteHTML(run) {
+    const rep = run.reporte;
+    const etapas = run.etapas.map((e) => `<li class="s-${esc(e.estado)}"><b>${esc(ICONO[e.estado])} ${esc(e.nombre)}</b> · ${esc(NOMBRE_ESTADO[e.estado])}${e.ms ? ' · ' + (e.ms / 1000).toFixed(1) + ' s' : ''}</li>`).join('');
+    const escenarios = rep.ejecucion && rep.ejecucion.escenarios ? rep.ejecucion.escenarios.map((r) => `<section class="e-${esc(r.estado)}"><h3>${esc(r.estado === 'verde' ? '✓' : r.estado === 'rojo' ? '✗' : '…')} ${esc(r.titulo)}</h3><p class="n">${esc((r.etiquetas || []).join(' '))} · línea ${esc(r.linea)}${r.fila ? ' · fila ' + esc(r.fila.numero) : ''}</p><ul>${r.pasos.map((p) => `<li class="p-${esc(p.estado.replace(' ', '-'))}">${esc(ICONO_PASO[p.estado] || '–')} ${esc(p.texto)}${p.estado === 'rojo' ? `<div class="vs">${p.esperado !== undefined ? `<b>Esperado:</b> ${esc(p.esperado)}<br><b>Obtenido:</b> ${esc(p.obtenido)}` : esc(p.mensaje)}</div>` : ''}</li>`).join('')}</ul></section>`).join('') : `<p>${esc(rep.ejecucion && rep.ejecucion.espera ? rep.ejecucion.espera : 'La ejecución no corrió (mira las etapas).')}</p>`;
+    const lint = rep.lint ? `<ul>${rep.lint.lista.map((x) => `<li class="h-${esc(x.nivel)}">${esc(x.nivel)}: ${esc(x.texto)}</li>`).join('')}</ul>` : '<p>No corrió.</p>';
+    const match = rep.match ? `<ul>${rep.match.pasos.map((p) => `<li class="${p.paso ? 'h-ok' : 'h-error'}">línea ${esc(p.linea)}: ${esc(p.texto)} → ${p.paso ? esc(p.paso) : 'paso no definido' + (p.sugerencia ? ' (¿«' + esc(p.sugerencia) + '»?)' : '')}</li>`).join('')}</ul>` : '<p>No corrió.</p>';
+    const feature = esc(rep.texto).split('\n').map((l, i) => `<span class="ln">${String(i + 1).padStart(3, ' ')}</span> ${l}`).join('\n');
+    return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reporte · ${esc(rep.equipo)} · pipeline #${esc(run.n)}</title><style>
+body{margin:0;background:#f7f6f2;color:#1d2130;font:15px/1.5 "Nunito","Segoe UI",system-ui,sans-serif}.w{max-width:960px;margin:0 auto;padding:20px}
+h1,h2{font-family:"Archivo Black","Arial Black",sans-serif;font-weight:400}h1{font-size:28px;margin:6px 0}h1 span{color:#5b34c9}
+.c{background:#fff;border:2px solid #1d2130;border-radius:12px;box-shadow:4px 4px 0 #1d2130;padding:14px 16px;margin:14px 0}
+.r{font-weight:800;font-size:18px}.s-ok,.e-verde,.p-verde,.h-ok{color:#1e5a22}.s-falla,.e-rojo,.p-rojo,.p-no-definido,.h-error{color:#9c1616}.s-aviso,.s-espera,.h-aviso{color:#7a5200}.s-omitida,.p-omitido{color:#6b6f7b}
+section{border:2px solid #9a968b;padding:4px 12px;margin:10px 0;background:#fff;border-radius:8px}section.e-verde{border-color:#2f7d32;background:#f3fbec}section.e-rojo{border-color:#c62828;background:#fff4f1}
+h3{margin:4px 0;font-size:16px;color:#1d2130}.n{color:#454a58;font-size:13px;margin:0}ul{padding-left:20px}li{margin:3px 0}.vs{font:13px/1.5 Consolas,monospace;color:#1d2130;background:#ffe9e3;border-radius:6px;padding:4px 8px;margin:4px 0}
+pre{font:12.5px/1.5 Consolas,"Cascadia Mono",monospace;background:#1f2331;color:#e8ebf2;border-radius:10px;padding:12px;overflow:auto}.ln{color:#8c93a8}
+.k{display:inline-block;border:2px solid #1d2130;border-radius:999px;padding:1px 10px;font-weight:800;font-size:13px;margin:2px;background:#fff}</style></head><body><div class="w">
+<p><b>knot academy × accenture</b> · Bootcamp QA &amp; Automatización · Taller</p>
+<h1>Reporte del pipeline #${esc(run.n)} · <span>${esc(rep.equipo)}</span></h1>
+<p><span class="k">rama ${esc(rep.rama)}</span><span class="k">commit ${esc(rep.commit.sha)}</span><span class="k">${esc(rep.sistema)}</span><span class="k">${esc(new Date(run.fecha).toLocaleString('es-CO'))}</span></p>
+<div class="c"><p class="r s-${esc(run.estado)}">${esc(resumenRun(run))}</p><p>«${esc(rep.commit.mensaje)}» · ${esc(rep.commit.autor)}</p><ol>${etapas}</ol></div>
+<div class="c"><h2>Ejecución</h2>${escenarios}</div>
+<div class="c"><h2>Match de pasos</h2>${match}</div>
+<div class="c"><h2>Revisión (lint)</h2>${lint}</div>
+<div class="c"><h2>${esc(rep.archivo)}</h2><pre>${feature}</pre></div>
+<p class="n">Generado por el Taller del Bootcamp QA (Knot Academy) en el navegador. Sistema de práctica: los datos son ficticios.</p>
+</div></body></html>`;
+  }
+  function descargar(nombre, contenido, tipo) {
+    const blob = new Blob([contenido], { type: tipo });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const runActual = () => repo.ejecuciones.find((x) => x.n === runVisto);
+  $('descargar-reporte').addEventListener('click', () => { const r = runActual(); if (r && r.reporte) descargar(`reporte-${equipo.id}-pipeline-${r.n}-${r.sha}.html`, reporteHTML(r), 'text/html'); });
+  $('copiar-reporte').addEventListener('click', () => {
+    const r = runActual(); if (!r || !r.reporte) return;
+    const rep = r.reporte;
+    const md = rep.ejecucion && rep.ejecucion.escenarios ? sistema.catalogo.aMarkdown(rep.ejecucion, `Pipeline #${r.n} · ${rep.equipo} · ${r.sha}`) : `## Pipeline #${r.n} · ${rep.equipo} · ${r.sha}\n\n**${resumenRun(r)}**\n\n` + (rep.match ? rep.match.pasos.map((p) => `- ${p.paso ? '✓' : '?'} línea ${p.linea}: ${p.texto}${p.paso ? '' : ' — **paso no definido**' + (p.sugerencia ? `; ¿«${p.sugerencia}»?` : '')}`).join('\n') : (rep.lint ? rep.lint.lista.map((x) => `- ${x.nivel}: ${x.texto}`).join('\n') : ''));
+    copiar(md, $('copiado'));
+  });
+  function copiar(texto, aviso) {
+    const listo = () => { aviso.textContent = 'Copiado'; setTimeout(() => { aviso.textContent = ''; }, 2500); };
+    const aMano = () => { const t = document.createElement('textarea'); t.value = texto; t.style.position = 'fixed'; t.style.left = '-9999px'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); listo(); } catch (e) { aviso.textContent = 'Selecciónalo y usa Ctrl + C'; } document.body.removeChild(t); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(listo, aMano); else aMano();
+  }
+
+  // ───────────── La rama: descargar y cargar (como un git bundle) ─────────────
+  $('exportar').addEventListener('click', () => descargar(`rama-${equipo.id}-${new Date().toISOString().slice(0, 10)}.json`, G.exportar(repo), 'application/json'));
+  $('importar').addEventListener('change', async (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    try {
+      const nuevo = G.importar(await f.text(), equipo.id);
+      if (!confirm(`La rama del archivo tiene ${plural(nuevo.commits.length, 'commit', 'commits')}. Reemplaza la de este navegador (${plural(repo.commits.length, 'commit', 'commits')}). ¿Seguimos?`)) return;
+      repo = nuevo; G.guardar(almacen, repo); almacen.removeItem(BORRADOR()); runVisto = null; mostrarTaller();
+    } catch (e) { alert(e.message); }
+    ev.target.value = '';
+  });
+
+  // ───────────── El catálogo del sistema ─────────────
+  function pintarCatalogo() {
+    const caja = $('catalogo');
+    caja.textContent = '';
+    const cat = sistema.catalogo;
+    caja.appendChild(el('p', '', `${sistema.nombre}: ${plural(cat.PASOS.length, 'paso', 'pasos')}. Un paso de tu escenario tiene que decir lo mismo que uno de estos, con tus datos en los {parámetros}. «Y» y «Pero» valen lo que el paso de arriba.`));
+    if (!sistema.aqui && sistema.porque) caja.appendChild(el('p', 'nota', sistema.porque));
+    const params = cat.parametros();
+    const tabla = el('table', 'params');
+    const th = el('tr'); ['Parámetro', 'Qué va', 'Por ejemplo'].forEach((t) => th.appendChild(el('th', '', t))); tabla.appendChild(th);
+    params.forEach((p) => { const tr = el('tr'); tr.appendChild(el('td', '', '{' + p.nombre + '}')); tr.appendChild(el('td', '', p.ayuda)); const td = el('td'); td.appendChild(el('code', '', p.ejemplo)); tr.appendChild(td); tabla.appendChild(tr); });
+    caja.appendChild(tabla);
+    ['Dado', 'Cuando', 'Entonces'].forEach((tipo) => {
+      const pasos = cat.listar().filter((p) => p.tipo === tipo);
+      if (!pasos.length) return;
+      caja.appendChild(el('h3', '', tipo));
+      pasos.forEach((p) => {
+        const c = el('div', 'paso-cat');
+        const pat = el('p'); pat.appendChild(el('code', 'patron', p.patrones[0])); c.appendChild(pat);
+        c.appendChild(el('p', 'nota', p.descripcion));
+        [p.ejemplo].concat(p.ejemplos).forEach((ej) => {
+          const fila = el('div', 'ej'); fila.appendChild(el('code', '', ej));
+          const b = el('button', '', 'Insertar'); b.type = 'button';
+          b.addEventListener('click', () => insertar(ej));
+          fila.appendChild(b); c.appendChild(fila);
+        });
+        caja.appendChild(c);
+      });
+    });
+  }
+  function insertar(linea) {
+    pestaña('panel-codigo');
+    const v = area.value, pos = area.selectionStart != null ? area.selectionStart : v.length;
+    const fin0 = v.indexOf('\n', pos), fin = fin0 < 0 ? v.length : fin0;
+    area.value = v.slice(0, fin) + '\n    ' + linea + v.slice(fin);
+    area.focus(); area.setSelectionRange(fin + 5 + linea.length, fin + 5 + linea.length);
+    almacen.setItem(BORRADOR(), area.value); pintarCambios();
+  }
+
+  // ───────────── Arranque: si ya entró en esta pestaña, sigue adentro ─────────────
+  const previo = sesionGuardada.getItem('taller:sesion');
+  const sinClave = DATOS.equipos.find((e) => e.id === previo && !e.hash);
+  if (previo && DATOS.equipos.some((e) => e.id === previo)) {
+    // La clave no se guarda: con la sesión de la pestaña basta (al cerrar la pestaña hay que volver a entrar).
+    const e = DATOS.equipos.find((x) => x.id === previo);
+    equipo = e; sistema = SISTEMAS[e.sistema] || SISTEMAS['banco-demo']; archivo = e.archivo;
+    repo = G.cargar(almacen, e.id);
+    if (repo) mostrarTaller(); else if (sinClave) entrar(previo, '');
+  }
+})();

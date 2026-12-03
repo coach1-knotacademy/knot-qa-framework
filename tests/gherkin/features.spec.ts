@@ -12,8 +12,9 @@
  *   $env:FEATURES = 'laboratorio/generar/s08_solucion/especificaciones'; npm.cmd run gherkin
  *   (FEATURES: uno o varios archivos o carpetas, separados por coma; la ruta es desde la raíz del repo)
  *
- * toolshop.feature y cobranza-voz.feature no entran por defecto: tienen sus propios ejecutores
- * (tests/toolshop/ y tests/voz/) y sus pasos no son del Banco Demo. Con FEATURES sí entran (y saldrían «no definidos»).
+ * toolshop.feature, cobranza-voz.feature y core-gemelo.feature no entran por defecto: tienen sus propios ejecutores
+ * (tests/toolshop/, tests/voz/ y tests/gherkin/gemelo-core.spec.ts) y sus pasos no son del Banco Demo.
+ * Con FEATURES sí entran (y saldrían «no definidos»).
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -54,7 +55,7 @@ interface CatalogoDePasos {
 const catalogo = require('../../laboratorio/catalogo-pasos.js') as CatalogoDePasos;
 
 const RAIZ = path.join(__dirname, '..', '..');
-const SIN_CATALOGO = ['toolshop.feature', 'cobranza-voz.feature'];
+const SIN_CATALOGO = ['toolshop.feature', 'cobranza-voz.feature', 'core-gemelo.feature'];
 
 /** Los .feature que se corren: los de FEATURES, o los de especificaciones/ (con sus subcarpetas). */
 function archivosPedidos(): string[] {
