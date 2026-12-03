@@ -842,6 +842,20 @@ ${partes.map((p) => `<section class="equipo" id="${esc(p.id)}">${p.cuerpo}</sect
   }
   $('lab-ejecutar').addEventListener('click', ejecutarLab);
   $('lab-repetir').addEventListener('click', ejecutarLab);
+  /** La respuesta puede venir en texto o en JSON (con el Gherkin dentro de cadenas): se juntan todas las cadenas. */
+  function textoParaMedir(t) {
+    const limpio = String(t).replace(/```[a-z]*\n?/gi, '');
+    const i = limpio.indexOf('{'), j = limpio.lastIndexOf('}');
+    if (i > -1 && j > i) {
+      try {
+        const cadenas = [];
+        const recorrer = (x) => { if (typeof x === 'string') cadenas.push(x); else if (x && typeof x === 'object') Object.values(x).forEach(recorrer); };
+        recorrer(JSON.parse(limpio.slice(i, j + 1)));
+        return cadenas.join('\n');
+      } catch (e) { /* no era JSON: se mide como texto */ }
+    }
+    return limpio.replace(/\\n/g, '\n');
+  }
   /** N = pasos de Gherkin en la última respuesta · M = cuántos existen en el catálogo de tu sistema · K lo cuenta la pareja. */
   $('lab-medir').addEventListener('click', () => {
     const caja = $('lab-medida');
@@ -849,7 +863,7 @@ ${partes.map((p) => `<section class="equipo" id="${esc(p.id)}">${p.cuerpo}</sect
     const cat = sistema.catalogo;
     let previo = 'dado';
     const pasos = [];
-    labUltimo.split(/\r?\n/).forEach((l) => {
+    textoParaMedir(labUltimo).split(/\r?\n/).forEach((l) => {
       const m = l.replace(/^[\s>*`-]+/, '').match(/^(Dado|Dada|Dados|Dadas|Cuando|Entonces|Y|E|Pero)\s+(.+)$/i);
       if (!m) return;
       let tipo = m[1].toLowerCase();
