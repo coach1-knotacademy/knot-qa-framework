@@ -20,6 +20,16 @@
     "archivo": "especificaciones/core-cuentas.feature"
   },
   {
+    "id": "voz",
+    "nombre": "Equipo Agente de voz",
+    "sistema": "voz",
+    "rango": [
+      901,
+      949
+    ],
+    "archivo": "especificaciones/agente-voz-llamadas.feature"
+  },
+  {
     "id": "equipo-3",
     "nombre": "Equipo 3 · Banco Demo",
     "sistema": "banco-demo",

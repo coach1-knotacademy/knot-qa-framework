@@ -27,6 +27,10 @@
     SISTEMAS.toolshop = { nombre: 'ToolShop', catalogo: C.crearCatalogo({ pasos: T.PASOS, tipos: T.TIPOS, nuevoMundo: T.nuevoMundo, sistema: T.sistema }), crear: null, aqui: false,
       porque: 'La ToolShop es un sitio real en internet: su menú, sus títulos y sus avisos son textos de la pantalla. Estos pasos corren con Playwright en el pipeline real (GitHub Actions), que dispara el instructor. En el navegador, el pipeline llega hasta «match de pasos».' };
   }
+  if (window.CatalogoVoz && window.ApiVoz) {
+    const V = window.CatalogoVoz;
+    SISTEMAS.voz = { nombre: 'Agente de voz (Lía, de práctica)', catalogo: C.crearCatalogo({ pasos: V.PASOS, tipos: V.TIPOS, nuevoMundo: V.nuevoMundo, sistema: V.sistema }), crear: () => V.crearSistema(), aqui: true };
+  }
   if (window.CatalogoGemeloCore && window.GemeloCore) {
     const K = window.CatalogoGemeloCore;
     SISTEMAS.core = { nombre: 'Core bancario de práctica', catalogo: C.crearCatalogo({ pasos: K.PASOS, tipos: K.TIPOS || {}, nuevoMundo: K.nuevoMundo, sistema: K.sistema }), crear: () => K.crearSistema(), aqui: true };

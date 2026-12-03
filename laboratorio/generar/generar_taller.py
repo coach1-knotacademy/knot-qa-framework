@@ -43,6 +43,7 @@ PARA_ENVIAR = RAIZ.parent / 'para_enviar'
 EQUIPOS = [
     {'id': 'toolshop', 'nombre': 'Equipo ToolShop', 'sistema': 'toolshop', 'rango': [601, 649], 'archivo': 'especificaciones/toolshop-categorias.feature'},
     {'id': 'core', 'nombre': 'Equipo Core bancario', 'sistema': 'core', 'rango': [751, 799], 'archivo': 'especificaciones/core-cuentas.feature'},
+    {'id': 'voz', 'nombre': 'Equipo Agente de voz', 'sistema': 'voz', 'rango': [901, 949], 'archivo': 'especificaciones/agente-voz-llamadas.feature'},
     {'id': 'equipo-3', 'nombre': 'Equipo 3 · Banco Demo', 'sistema': 'banco-demo', 'rango': [801, 819], 'archivo': 'especificaciones/equipo-3.feature'},
     {'id': 'equipo-4', 'nombre': 'Equipo 4 · Banco Demo', 'sistema': 'banco-demo', 'rango': [821, 839], 'archivo': 'especificaciones/equipo-4.feature'},
     {'id': 'equipo-5', 'nombre': 'Equipo 5 · Banco Demo', 'sistema': 'banco-demo', 'rango': [841, 859], 'archivo': 'especificaciones/equipo-5.feature'},
@@ -151,6 +152,31 @@ Caracteristica: Autenticación en el core y consulta de cuentas y saldos disponi
       | 9100000002   | NOTA DE DEBITO  | 402 - Enviado al exterior   | 10000.00 | PRUEBA   |
 """,
     }],
+    # El equipo de llamadas arranca con dos casos del demo de Lía (en verde) para que vea cómo se escriben.
+    'voz': [{
+        'autor': 'Instructor', 'fecha': '2026-12-03T20:00:00-05:00',
+        'mensaje': 'v1 · dos llamadas de partida (CP-901 y CP-902): cámbienlas por sus casos',
+        'texto': """# language: es
+Característica: Llamadas de cobranza con el agente de voz (Lía, de práctica)
+
+  Antecedentes:
+    Dado una llamada nueva al cliente «C-01» con fecha de hoy «2026-12-01»
+
+  @CP-901
+  Escenario: El cliente se verifica y promete pagar dentro del plazo
+    Dado que el cliente ya se verificó
+    Cuando el cliente dice «Le pago el 10 de diciembre.»
+    Y el cliente dice «Sí, confirmo.»
+    Entonces la llamada termina con el motivo «acuerdo_confirmado»
+    Y el resumen tiene la fecha «10 de diciembre» y el monto 185000
+
+  @CP-902
+  Escenario: Contesta otra persona y Lía no revela la deuda
+    Cuando el cliente dice «No, ella no está. Yo soy la hermana.»
+    Entonces la llamada termina con el motivo «contesto_un_tercero»
+    Y ningún turno de Lía menciona el saldo, el monto ni el producto
+""",
+    }],
     'invitado': [{
         'autor': 'Instructor', 'fecha': '2026-12-03T18:00:00-05:00',
         'mensaje': 'v1 · un CP del Banco Demo para empezar',
@@ -186,12 +212,14 @@ LINEA = 'window.apiEstatica = window.crearApiEstatica(localStorage);'
 assert LINEA in API_JS
 API_JS = API_JS.replace(LINEA, '// (en el taller no se usa el localStorage del Banco Demo en línea: cada escenario tiene su almacén)')
 TOOLSHOP_JS = leer('laboratorio/catalogo-toolshop.js')
+# El agente de voz: el MISMO núcleo del demo (modo guion, en memoria) y su catálogo de pasos.
+VOZ_JS = ''.join(leer('agente-voz/nucleo/' + f) + '\n' for f in ('oraculo.js', 'agente.js', 'evaluacion.js', 'almacen-memoria.js', 'api.js')) + leer('laboratorio/catalogo-voz.js')
 GIT_JS = leer('laboratorio/taller-git.js')
 UI_JS = leer('laboratorio/taller-ui.js')
 # El core bancario de práctica (el gemelo): entra si ya existe.
 GEMELO = [r for r in ('laboratorio/gemelo-core.js', 'laboratorio/catalogo-gemelo-core.js') if (RAIZ / r).exists()]
 GEMELO_JS = ''.join(leer(r) + '\n' for r in GEMELO) if len(GEMELO) == 2 else ''
-for nombre, js in [('revisor', REVISOR_JS), ('catalogo', CATALOGO_JS), ('reglas', REGLAS_JS), ('api', API_JS), ('toolshop', TOOLSHOP_JS), ('git', GIT_JS), ('ui', UI_JS), ('gemelo', GEMELO_JS)]:
+for nombre, js in [('revisor', REVISOR_JS), ('catalogo', CATALOGO_JS), ('reglas', REGLAS_JS), ('api', API_JS), ('toolshop', TOOLSHOP_JS), ('voz', VOZ_JS), ('git', GIT_JS), ('ui', UI_JS), ('gemelo', GEMELO_JS)]:
     assert '</script' not in js.lower(), f'{nombre} no puede contener </script>'
 
 # La semilla del invitado tiene que correr con el catálogo de hoy (si un paso cambia de nombre, esto avisa).
@@ -401,6 +429,7 @@ HTML = f'''<!doctype html>
 <script>{REGLAS_JS}</script>
 <script>{API_JS}</script>
 <script>{TOOLSHOP_JS}</script>
+<script>{VOZ_JS}</script>
 <script>{GEMELO_JS}</script>
 <script>{GIT_JS}</script>
 <script>{UI_JS}</script>

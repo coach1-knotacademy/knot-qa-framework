@@ -29,6 +29,7 @@ const HORAS_TOKEN = 10;
 // ───────────── Los catálogos (para que la IA proponga pasos que existen) ─────────────
 function catalogoDe(sistema) {
   if (sistema === 'toolshop') { const T = require('../laboratorio/catalogo-toolshop.js'); return Catalogo.crearCatalogo({ pasos: T.PASOS, tipos: T.TIPOS, nuevoMundo: T.nuevoMundo, sistema: T.sistema }); }
+  if (sistema === 'voz') { const V = require('../laboratorio/catalogo-voz.js'); return Catalogo.crearCatalogo({ pasos: V.PASOS, tipos: V.TIPOS, nuevoMundo: V.nuevoMundo, sistema: V.sistema }); }
   if (sistema === 'core') { const K = require('../laboratorio/catalogo-gemelo-core.js'); return Catalogo.crearCatalogo({ pasos: K.PASOS, tipos: K.TIPOS || {}, nuevoMundo: K.nuevoMundo, sistema: K.sistema }); }
   return Catalogo;
 }

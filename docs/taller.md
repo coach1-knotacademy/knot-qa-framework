@@ -27,6 +27,7 @@ Todo queda en el navegador de quien lo usa (`localStorage`, con el prefijo `tall
 | `laboratorio/taller-ui.js` | La página |
 | `laboratorio/catalogo-pasos.js` | La máquina de los catálogos (`crearCatalogo`) y el catálogo del Banco Demo |
 | `laboratorio/catalogo-toolshop.js` | Los pasos de la ToolShop. Se **ejecutan** con Playwright en el pipeline real; en el navegador llegan hasta «match» |
+| `laboratorio/catalogo-voz.js` | Los pasos del agente de voz (Lía) sobre el núcleo del demo (`agente-voz/nucleo/`), en modo guion: se ejecutan en el navegador |
 | `laboratorio/gemelo-core.js` y `laboratorio/catalogo-gemelo-core.js` | El core bancario de práctica (gemelo neutro) y sus pasos. Se ejecutan en el navegador |
 | `laboratorio/generar/generar_taller.py` | Genera la página: equipos, semillas (el commit 1 de cada equipo) y hashes |
 | `tests/gherkin/taller.spec.ts` y `tests/gherkin/gemelo-core.spec.ts` | Sus pruebas (proyecto `gherkin`) |
@@ -55,4 +56,5 @@ La clave se genera sola y queda en `../sesion_10/soluciones_privadas/claves_tall
 | 701 a 724 | El `.feature` del gemelo |
 | 751 a 799 | Equipo Core |
 | 801 a 879 | Equipos 3 a 6 |
+| 901 a 949 | Equipo Agente de voz |
 | 950 a 999 | Invitado |
