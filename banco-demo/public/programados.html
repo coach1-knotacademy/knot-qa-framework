@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Banco Demo · Pagos programados</title><link rel="stylesheet" href="/estilos.css"><script src="/comun.js"></script></head><body>
+<div class="practica">Sitio de práctica de un curso. No es un banco real: no escribas datos reales.</div>
+<header><strong>🏦 Banco Demo</strong><span><span id="nombre"></span><a href="/inicio">Mis cuentas</a><a href="/llaves">Llaves</a><a href="/enviar-llave">Enviar con llave</a><a href="/programados">Programados</a><a href="/pruebas">Pruebas</a><button id="salir">Salir</button></span></header>
+<main><h1>Pagos programados</h1>
+<p class="ayuda">Hoy en el reloj de pruebas: <strong id="hoy">…</strong></p>
+<h2>Programar un pago con llave</h2>
+<form id="f" novalidate>
+<label for="llave">Llave de quien recibe</label><input id="llave" autocomplete="off" placeholder="Celular, documento, correo o @llave">
+<label for="origen">Cuenta de origen</label>
+<select id="origen"><option value="1000000001">Ahorros · 1000000001</option><option value="1000000002">Corriente · 1000000002</option></select>
+<label for="monto">Monto</label><input id="monto" inputmode="numeric" autocomplete="off">
+<label for="fecha">Fecha del pago (AAAA-MM-DD)</label><input id="fecha" autocomplete="off" placeholder="2026-12-15">
+<button class="principal">Programar pago</button>
+<div id="error" class="error" role="alert" hidden></div>
+<div id="exito" class="exito" role="status" hidden></div>
+</form>
+<h2>Mis pagos</h2>
+<p id="sin-pagos" hidden>No tienes pagos programados.</p>
+<table id="tabla-programados" hidden><thead><tr><th>N.º</th><th>Fecha</th><th>Para</th><th>Monto</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table>
+</main>
+<script>
+exigirSesion();
+const valor = (id) => document.getElementById(id).value.trim();
+function mostrarExito(texto) { const c = document.getElementById('exito'); c.textContent = texto; c.hidden = !texto; }
+async function pintar() {
+  const reloj = await api('/api/pruebas/reloj');
+  document.getElementById('hoy').textContent = reloj.datos.texto;
+  const { datos } = await api('/api/programados');
+  document.getElementById('sin-pagos').hidden = datos.length > 0;
+  document.getElementById('tabla-programados').hidden = datos.length === 0;
+  document.querySelector('#tabla-programados tbody').innerHTML = datos.map((p) =>
+    '<tr id="pago-' + p.id + '"><td>' + p.id + '</td><td>' + p.fecha + '</td><td>' + p.destinatario + '<br><span class="ayuda">' + p.llave + '</span></td><td>' + pesos(p.monto) + '</td>'
+    + '<td><span class="estado" id="estado-' + p.id + '">' + p.estado + '</span>' + (p.comprobante ? '<br><span class="ayuda" id="comprobante-' + p.id + '">Comprobante ' + p.comprobante + '</span>' : '') + (p.motivo ? '<br><span class="ayuda motivo" id="motivo-' + p.id + '">' + p.motivo + '</span>' : '') + '</td>'
+    + '<td>' + (p.estado === 'Programado' ? '<button type="button" class="cancelar" data-id="' + p.id + '" aria-label="Cancelar pago ' + p.id + '">Cancelar</button>' : '') + '</td></tr>').join('');
+  document.querySelectorAll('button.cancelar').forEach((b) => { b.onclick = async () => {
+    pintarError(''); mostrarExito('');
+    const { estado, datos } = await api('/api/programados/cancelar', { method: 'POST', body: JSON.stringify({ id: b.dataset.id }) });
+    if (estado !== 200) return pintarError(datos.error);
+    mostrarExito(datos.mensaje + ' (N.º ' + datos.id + ')'); pintar();
+  }; });
+}
+document.getElementById('f').onsubmit = async (e) => {
+  e.preventDefault(); pintarError(''); mostrarExito('');
+  const { estado, datos } = await api('/api/programados', { method: 'POST', body: JSON.stringify({
+    llave: valor('llave'), origen: valor('origen'), monto: Number(valor('monto')), fecha: valor('fecha'),
+  }) });
+  if (estado !== 201) return pintarError(datos.error);
+  mostrarExito(datos.mensaje + ' (N.º ' + datos.id + ')'); pintar();
+};
+pintar();
+</script></body></html>

@@ -9,6 +9,8 @@ window.crearApiEstatica = (almacen = localStorage, { esperar = (ms) => new Promi
   const { revisarCodigoDeIngreso, validarReglasNuevasDeTransferencia, registrarTransferencia, inscribirBeneficiario, moverReloj, minutosDelReloj, horaLegible } = window.ReglasBanco;
   // Regla nueva (e), S9: firma con tarjeta de coordenadas (opt-in por sesión).
   const { activarFirma, pedirFirma, revisarFirma, tarjetaDeCoordenadas } = window.ReglasBanco;
+  // Llaves y pagos programados (proyecto final): solo agregadas. Ver el final de reglas.js.
+  const { PERFILES, llavesDe, crearLlave, eliminarLlave, consultarLlave, MENSAJES_LLAVES, acreditarSiEsPropia, programarPago, cancelarPago, ejecutarPagosDelDia, programadosDe, hoyDelReloj } = window.ReglasBanco;
   const USUARIOS = {
     ana: { clave: 'Clave123', nombre: 'Ana Pérez' },
     luis: { clave: 'Clave123', nombre: 'Luis Gómez' },
@@ -81,6 +83,8 @@ window.crearApiEstatica = (almacen = localStorage, { esperar = (ms) => new Promi
     const sesion = leer('sesion:' + token, null);
     if (!sesion) return r(401, { error: 'Sesión no válida' });
     if (camino === '/api/cuentas') {
+      // Llaves: los pagos programados cuya fecha ya llegó (en el reloj de pruebas) se aplican antes de mostrar saldos.
+      if (ejecutarPagosDelDia) { ejecutarPagosDelDia(sesion, azar); guardar('sesion:' + token, sesion); }
       await esperar(600);
       return r(200, sesion.cuentas);
     }
@@ -114,7 +118,7 @@ window.crearApiEstatica = (almacen = localStorage, { esperar = (ms) => new Promi
       guardar('sesion:' + token, sesion);
       return r(estado, datos);
     }
-    if (camino === '/api/pruebas/reloj') {
+    if (camino === '/api/pruebas/reloj' && (opciones.method || 'GET').toUpperCase() === 'POST') {
       // Ambiente de pruebas: el reloj de la sesión, como el buzón de SMS. { hora: '20:15' } o { minutos: 30 }.
       const error = moverReloj(sesion, cuerpo);
       if (error) return r(400, { error });
@@ -143,6 +147,44 @@ window.crearApiEstatica = (almacen = localStorage, { esperar = (ms) => new Promi
       guardar('sesion:' + token, sesion);
       await esperar(demora);
       return r(estado, datos);
+    }
+    // ── Llaves y pagos programados (proyecto final) ──
+    const nombre = USUARIOS[sesion.usuario].nombre;
+    const metodo = (opciones.method || 'GET').toUpperCase();
+    const conSesion = (respuesta) => { guardar('sesion:' + token, sesion); return r(respuesta.estado, respuesta.datos); };
+    if (camino === '/api/llaves' && metodo === 'GET') return r(200, { llaves: llavesDe(sesion), perfil: PERFILES[sesion.usuario] });
+    if (camino === '/api/llaves') return conSesion(crearLlave(sesion, cuerpo));
+    if (camino === '/api/llaves/eliminar') return conSesion(eliminarLlave(sesion, cuerpo));
+    if (camino === '/api/llaves/consultar') {
+      if (!String(cuerpo.llave ?? '').trim()) return r(400, { error: MENSAJES_LLAVES.vacia });
+      const destino = consultarLlave(sesion, cuerpo.llave, nombre);
+      if (!destino) return r(404, { error: MENSAJES_LLAVES.noExiste });
+      return r(200, { llave: destino.llave, nombre: destino.nombre, entidad: destino.entidad });
+    }
+    if (camino === '/api/llaves/enviar') {
+      // Enviar a una llave: la llave lleva a una cuenta y desde ahí es la transferencia de siempre (mismas reglas, mismos bugs).
+      if (!String(cuerpo.llave ?? '').trim()) return r(400, { error: MENSAJES_LLAVES.vacia });
+      const destino = consultarLlave(sesion, cuerpo.llave, nombre);
+      if (!destino) return r(404, { error: MENSAJES_LLAVES.noExiste });
+      const { estado, datos } = transferir(sesion, { origen: cuerpo.origen, destino: destino.cuenta, monto: cuerpo.monto }, true);
+      if (estado === 201) acreditarSiEsPropia(sesion, destino.cuenta, cuerpo.monto);
+      return conSesion({ estado, datos: estado === 201 ? { ...datos, llave: destino.llave, destinatario: destino.nombre, entidad: destino.entidad } : datos });
+    }
+    if (camino === '/api/programados' && metodo === 'GET') {
+      ejecutarPagosDelDia(sesion, azar);
+      guardar('sesion:' + token, sesion);
+      return r(200, programadosDe(sesion));
+    }
+    if (camino === '/api/programados') {
+      sesion.ultimoPago = (sesion.ultimoPago || 0) + 1;
+      return conSesion(programarPago(sesion, cuerpo, nombre, sesion.ultimoPago));
+    }
+    if (camino === '/api/programados/cancelar') return conSesion(cancelarPago(sesion, cuerpo));
+    if (camino === '/api/pruebas/reloj' && metodo === 'GET') {
+      // Ambiente de pruebas: qué día y qué hora es en el reloj de la sesión (los pagos de ese día ya quedan aplicados).
+      ejecutarPagosDelDia(sesion, azar);
+      guardar('sesion:' + token, sesion);
+      return r(200, hoyDelReloj(sesion));
     }
     return r(404, { error: 'No existe' });
   };

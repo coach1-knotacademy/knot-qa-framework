@@ -242,3 +242,194 @@ Object.assign(module.exports, {
   ESPERA_BENEFICIARIO_MINUTOS, MENSAJE_BENEFICIARIO_INSCRITO, MENSAJE_BENEFICIARIO_EN_ESPERA, inscribirBeneficiario,
   HORA_DE_CORTE, MENSAJE_HORA_DE_CORTE, validarReglasNuevasDeTransferencia, registrarTransferencia,
 });
+
+// ───────────── Llaves y pagos programados (proyecto final, equipo Llaves, dic.) · SOLO AGREGADAS ─────────────
+// Inspiradas en las reglas PÚBLICAS de los pagos inmediatos con llave en Colombia: hay cuatro tipos de llave
+// (documento, celular, correo y una alfanumérica que genera la entidad) y cada llave apunta a UNA sola cuenta.
+// Todo lo demás (topes, cantidad de llaves, fechas de los pagos programados) es SUPUESTO DEL BANCO DEMO:
+// en la presentación se dice así: «en el Banco Demo, la regla es…». Nada de lo de arriba cambia.
+// Las llaves y los pagos viven en la sesión, como recargadoHoy: ninguna prueba le cambia el día a otra.
+
+/** Los datos verificados de cada cliente de práctica: solo con ellos se crean las llaves de documento, celular y correo. */
+const PERFILES = {
+  ana: { documento: '1012345678', celular: '3104567890', correo: 'ana.perez@correo.demo' },
+  luis: { documento: '1098765432', celular: '3157654321', correo: 'luis.gomez@correo.demo' },
+  bloqueado: { documento: '1000000000', celular: '3000000000', correo: 'bloqueado@correo.demo' },
+};
+/**
+ * El directorio de llaves de OTRAS personas (ficticias), en este banco y en otros. Cada llave lleva a una cuenta.
+ * El nombre sale enmascarado, como en las apps reales: el cliente confirma a quién le paga sin ver el nombre completo.
+ */
+const DIRECTORIO_LLAVES = {
+  '3001234567': { nombre: 'Carlos R*** M***', entidad: 'Banco Aliado', cuenta: '3000000001' },
+  'luis.gomez@correo.demo': { nombre: 'Luis G***', entidad: 'Banco Demo', cuenta: '2000000002' },
+  '1020304050': { nombre: 'María T*** L***', entidad: 'Cooperativa Demo', cuenta: '4000000003' },
+  '@TIENDA2024': { nombre: 'Tienda La E***', entidad: 'Banco Aliado', cuenta: '3000000004' },
+  '3209998877': { nombre: 'Jorge P***', entidad: 'Banco Demo', cuenta: '2000000005' },
+};
+const TIPOS_DE_LLAVE = ['Celular', 'Documento', 'Correo', 'Alfanumérica'];
+const MAXIMO_DE_LLAVES = 5; // supuesto del Banco Demo
+const MENSAJES_LLAVES = {
+  tipo: 'Elige el tipo de llave',
+  celular: 'El celular debe tener 10 dígitos y empezar por 3',
+  documento: 'El documento debe tener entre 6 y 10 dígitos',
+  correo: 'Escribe un correo válido',
+  noEsTuyo: (tipo) => `Ese ${tipo.toLowerCase()} no es el que tienes registrado en el banco`,
+  repetida: 'Esa llave ya está registrada',
+  maximo: `Llegaste al máximo de ${MAXIMO_DE_LLAVES} llaves`,
+  cuenta: 'Elige la cuenta a la que llega la llave',
+  noExiste: 'La llave no existe. Revisa que esté bien escrita',
+  vacia: 'Escribe la llave de quien recibe',
+  sinLlave: 'No tienes esa llave',
+};
+
+/** Celular y documento: solo dígitos. Correo: sin espacios y en minúscula. Alfanumérica: con @ y en mayúscula. */
+function normalizarLlave(valor) {
+  const v = String(valor ?? '').trim();
+  if (v.startsWith('@')) return v.toUpperCase();
+  if (v.includes('@')) return v; // <-- (LLAVE-01) el correo NO se pasa a minúscula
+  return v.replace(/[\s.-]/g, '');
+}
+const llavesDe = (sesion) => (sesion.llaves = sesion.llaves || []);
+
+/** Busca una llave: primero las del cliente (en esta sesión) y luego el directorio. Devuelve { nombre, entidad, cuenta, propia } o null. */
+function consultarLlave(sesion, valor, nombreCliente) {
+  const llave = normalizarLlave(valor);
+  const propia = llavesDe(sesion).find((l) => l.llave === llave);
+  if (propia) return { llave, nombre: enmascarar(nombreCliente), entidad: 'Banco Demo', cuenta: propia.cuenta, propia: true };
+  const otra = DIRECTORIO_LLAVES[llave];
+  return otra ? { llave, ...otra, propia: false } : null;
+}
+function enmascarar(nombre = '') {
+  return nombre.split(' ').map((p) => p[0] + '***').join(' ').replace(/^(\S)\*\*\*/, (_, l) => l + nombre.split(' ')[0].slice(1));
+}
+
+/** Crea una llave. { tipo, valor, cuenta }; la alfanumérica no lleva valor: la genera el banco. */
+function crearLlave(sesion, { tipo, valor, cuenta } = {}, aleatorio = Math.random) {
+  if (!TIPOS_DE_LLAVE.includes(tipo)) return { estado: 400, datos: { error: MENSAJES_LLAVES.tipo } };
+  if (!sesion.cuentas.some((c) => c.numero === cuenta)) return { estado: 400, datos: { error: MENSAJES_LLAVES.cuenta } };
+  const perfil = PERFILES[sesion.usuario] || {};
+  let llave;
+  if (tipo === 'Alfanumérica') {
+    const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    llave = '@' + Array.from({ length: 4 }, () => letras[Math.floor(aleatorio() * letras.length)]).join('') + String(Math.floor(1000 + aleatorio() * 9000));
+  } else {
+    llave = normalizarLlave(valor);
+    if (tipo === 'Celular' && !/^3\d{9}$/.test(llave)) return { estado: 400, datos: { error: MENSAJES_LLAVES.celular } };
+    if (tipo === 'Documento' && !/^\d{6,10}$/.test(llave)) return { estado: 400, datos: { error: MENSAJES_LLAVES.documento } };
+    if (tipo === 'Correo' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(llave)) return { estado: 400, datos: { error: MENSAJES_LLAVES.correo } };
+    if (llave.toLowerCase() !== String(perfil[tipo.toLowerCase()] || '').toLowerCase()) return { estado: 400, datos: { error: MENSAJES_LLAVES.noEsTuyo(tipo) } };
+    // Una llave es única en todo el sistema: ni repetida en el cliente ni registrada ya por otra persona u otra entidad.
+    if (llavesDe(sesion).some((l) => l.llave === llave) || DIRECTORIO_LLAVES[llave]) return { estado: 400, datos: { error: MENSAJES_LLAVES.repetida } };
+  }
+  if (llavesDe(sesion).length >= MAXIMO_DE_LLAVES) return { estado: 400, datos: { error: MENSAJES_LLAVES.maximo } };
+  const nueva = { tipo, llave, cuenta };
+  llavesDe(sesion).push(nueva);
+  return { estado: 201, datos: { ...nueva, mensaje: `Llave ${llave} creada. Ya puedes recibir pagos en la cuenta ${cuenta}` } };
+}
+
+/** Elimina una llave del cliente. { llave } */
+function eliminarLlave(sesion, { llave } = {}) {
+  const valor = normalizarLlave(llave);
+  const i = llavesDe(sesion).findIndex((l) => l.llave === valor);
+  if (i < 0) return { estado: 404, datos: { error: MENSAJES_LLAVES.sinLlave } };
+  llavesDe(sesion).splice(i, 1);
+  return { estado: 200, datos: { mensaje: `Llave ${valor} eliminada` } };
+}
+
+// ---------- Pagos programados con llave ----------
+// El calendario del reloj de pruebas: el día 0 es el martes 1 de diciembre de 2026 (nunca la fecha del computador).
+const FECHA_INICIAL_DEL_RELOJ = Date.UTC(2026, 11, 1);
+const DIAS_MAXIMOS_PARA_PROGRAMAR = 60; // supuesto del Banco Demo
+const MENSAJES_PROGRAMADOS = {
+  fecha: 'La fecha va en formato AAAA-MM-DD',
+  pasada: 'La fecha del pago debe ser desde mañana',
+  lejana: `Solo puedes programar pagos hasta ${DIAS_MAXIMOS_PARA_PROGRAMAR} días adelante`,
+  noExiste: 'No existe ese pago programado',
+  noCancelable: 'Solo se cancela un pago que está programado',
+};
+const diaDelReloj = (sesion) => Math.floor(minutosDelReloj(sesion) / 1440);
+/** Día del reloj → '2026-12-15'. */
+function fechaDelDia(dia) {
+  return new Date(FECHA_INICIAL_DEL_RELOJ + dia * 86400000).toISOString().slice(0, 10);
+}
+/** '2026-12-15' → día del reloj (o null si la fecha no existe). */
+function diaDeLaFecha(texto) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(texto ?? '').trim());
+  if (!m) return null;
+  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (fechaDelDia((ms - FECHA_INICIAL_DEL_RELOJ) / 86400000) !== m[0]) return null; // 2026-02-30 no existe
+  return Math.round((ms - FECHA_INICIAL_DEL_RELOJ) / 86400000);
+}
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/** Lo que muestra la pantalla de pruebas: «martes 1 de diciembre de 2026, 10:00 a. m.» */
+function hoyDelReloj(sesion) {
+  const d = new Date(FECHA_INICIAL_DEL_RELOJ + diaDelReloj(sesion) * 86400000);
+  return { fecha: fechaDelDia(diaDelReloj(sesion)), texto: `${DIAS_SEMANA[d.getUTCDay()]} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]} de ${d.getUTCFullYear()}, ${horaLegible(minutosDelReloj(sesion))}` };
+}
+const programadosDe = (sesion) => (sesion.programados = sesion.programados || []);
+
+/**
+ * Programa un pago a una llave. { origen, llave, monto, fecha }. La llave debe existir HOY y las reglas del monto
+ * son las de siempre (mínimo, máximo, cuentas distintas). El saldo NO se revisa hoy: se revisa el día del pago.
+ */
+function programarPago(sesion, { origen, llave, monto, fecha } = {}, nombreCliente, siguienteId) {
+  if (!String(llave ?? '').trim()) return { estado: 400, datos: { error: MENSAJES_LLAVES.vacia } };
+  const destino = consultarLlave(sesion, llave, nombreCliente);
+  if (!destino) return { estado: 404, datos: { error: MENSAJES_LLAVES.noExiste } };
+  const cuenta = sesion.cuentas.find((c) => c.numero === origen);
+  if (!cuenta) return { estado: 400, datos: { error: 'La cuenta de origen no existe' } };
+  const error = validarTransferencia({ origen, destino: destino.cuenta, monto, saldo: Number.MAX_SAFE_INTEGER });
+  if (error) return { estado: 400, datos: { error } };
+  const dia = diaDeLaFecha(fecha);
+  if (dia === null) return { estado: 400, datos: { error: MENSAJES_PROGRAMADOS.fecha } };
+  if (dia < diaDelReloj(sesion)) return { estado: 400, datos: { error: MENSAJES_PROGRAMADOS.pasada } }; // <-- (LLAVE-02) debería ser <=
+  if (dia > diaDelReloj(sesion) + DIAS_MAXIMOS_PARA_PROGRAMAR) return { estado: 400, datos: { error: MENSAJES_PROGRAMADOS.lejana } };
+  const pago = { id: siguienteId, origen, llave: destino.llave, destinatario: destino.nombre, entidad: destino.entidad, cuentaDestino: destino.cuenta, monto, fecha: fechaDelDia(dia), estado: 'Programado' };
+  programadosDe(sesion).push(pago);
+  return { estado: 201, datos: { ...pago, mensaje: `Pago programado para el ${pago.fecha}` } };
+}
+
+/** Cancela un pago que sigue programado. { id } */
+function cancelarPago(sesion, { id } = {}) {
+  const pago = programadosDe(sesion).find((p) => String(p.id) === String(id));
+  if (!pago) return { estado: 404, datos: { error: MENSAJES_PROGRAMADOS.noExiste } };
+  if (pago.estado !== 'Programado') return { estado: 400, datos: { error: MENSAJES_PROGRAMADOS.noCancelable } };
+  pago.estado = 'Cancelado';
+  return { estado: 200, datos: { ...pago, mensaje: 'Pago cancelado' } };
+}
+
+/**
+ * Corre los pagos cuya fecha ya llegó (en el reloj de pruebas), en el orden en que se programaron.
+ * Cada uno revisa las reglas de siempre con el saldo DE ESE DÍA: si pasa queda «Pagado» con comprobante;
+ * si no, «Fallido» con el motivo. Se llama antes de mostrar cuentas, pagos o el reloj.
+ */
+function ejecutarPagosDelDia(sesion, comprobante) {
+  const hoy = diaDelReloj(sesion);
+  for (const pago of programadosDe(sesion)) {
+    if (pago.estado !== 'Programado' || diaDeLaFecha(pago.fecha) > hoy) continue;
+    const cuenta = sesion.cuentas.find((c) => c.numero === pago.origen);
+    const error = validarTransferencia({ origen: pago.origen, destino: pago.cuentaDestino, monto: pago.monto, saldo: cuenta.saldo })
+      || validarReglasNuevasDeTransferencia(sesion, { destino: pago.cuentaDestino, monto: pago.monto });
+    if (error) { pago.estado = 'Fallido'; pago.motivo = error; continue; }
+    cuenta.saldo -= pago.monto; // <-- (LLAVE-03) falta el 4x1000 de Ahorros (la transferencia normal sí lo cobra)
+    registrarTransferencia(sesion, pago.monto);
+    acreditarSiEsPropia(sesion, pago.cuentaDestino, pago.monto);
+    pago.estado = 'Pagado';
+    pago.comprobante = comprobante();
+  }
+}
+
+/** Si la llave destino es del mismo cliente (su otra cuenta), la plata le llega a esa cuenta. Si es de otra persona, sale del banco. */
+function acreditarSiEsPropia(sesion, cuentaDestino, monto) {
+  const propia = sesion.cuentas.find((c) => c.numero === cuentaDestino);
+  if (propia) propia.saldo += monto;
+}
+
+Object.assign(module.exports, {
+  acreditarSiEsPropia,
+  PERFILES, DIRECTORIO_LLAVES, TIPOS_DE_LLAVE, MAXIMO_DE_LLAVES, MENSAJES_LLAVES, MENSAJES_PROGRAMADOS, DIAS_MAXIMOS_PARA_PROGRAMAR,
+  normalizarLlave, consultarLlave, crearLlave, eliminarLlave, llavesDe,
+  programarPago, cancelarPago, ejecutarPagosDelDia, programadosDe, hoyDelReloj, diaDeLaFecha, fechaDelDia,
+});

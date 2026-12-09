@@ -10,12 +10,14 @@ const PUBLICO = path.join('banco-demo', 'public');
 fs.rmSync(SALIDA, { recursive: true, force: true });
 fs.mkdirSync(BANCO, { recursive: true });
 
-const NOMBRES = { login: 'index', otp: 'otp', inicio: 'inicio', transferir: 'transferir', recargas: 'recargas', buzon: 'buzon' };
+const NOMBRES = { login: 'index', otp: 'otp', inicio: 'inicio', transferir: 'transferir', recargas: 'recargas', buzon: 'buzon',
+  // Proyecto final · Llaves y pagos programados (las mismas páginas que van en el APK de movil-banco/).
+  llaves: 'llaves', 'enviar-llave': 'enviar-llave', programados: 'programados', pruebas: 'pruebas' };
 for (const [origen, destino] of Object.entries(NOMBRES)) {
   const html = fs.readFileSync(path.join(PUBLICO, `${origen}.html`), 'utf8')
     .replace('href="/estilos.css"', 'href="estilos.css"')
     .replace('<script src="/comun.js"></script>', '<script src="reglas.js"></script><script src="api-estatica.js"></script><script src="comun.js"></script>')
-    .replace(/href="\/(otp|inicio|transferir|recargas|buzon)"/g, 'href="$1.html"')
+    .replace(/href="\/(otp|inicio|transferir|recargas|buzon|llaves|enviar-llave|programados|pruebas)"/g, 'href="$1.html"')
     .replace(/location\.href = '\/(otp|inicio)'/g, "location.href = '$1.html'");
   fs.writeFileSync(path.join(BANCO, `${destino}.html`), html);
 }

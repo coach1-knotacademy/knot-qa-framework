@@ -1,0 +1,8 @@
+{
+  "appId": "co.knotacademy.bancodemo",
+  "appName": "Banco Demo",
+  "webDir": "www",
+  "android": {
+    "webContentsDebuggingEnabled": true
+  }
+}

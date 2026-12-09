@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Banco Demo · Mis llaves</title><link rel="stylesheet" href="/estilos.css"><script src="/comun.js"></script></head><body>
+<div class="practica">Sitio de práctica de un curso. No es un banco real: no escribas datos reales.</div>
+<header><strong>🏦 Banco Demo</strong><span><span id="nombre"></span><a href="/inicio">Mis cuentas</a><a href="/llaves">Llaves</a><a href="/enviar-llave">Enviar con llave</a><a href="/programados">Programados</a><a href="/pruebas">Pruebas</a><button id="salir">Salir</button></span></header>
+<main><h1>Mis llaves</h1>
+<p class="ayuda">Con una llave te pagan sin tu número de cuenta. Cada llave llega a una sola cuenta.</p>
+<p class="ayuda" id="perfil"></p>
+<p id="sin-llaves" hidden>Aún no tienes llaves.</p>
+<table id="tabla-llaves" hidden><thead><tr><th>Tipo</th><th>Llave</th><th>Cuenta</th><th></th></tr></thead><tbody></tbody></table>
+<h2>Crear llave</h2>
+<form id="f" novalidate>
+<label for="tipo">Tipo de llave</label>
+<select id="tipo"><option value="">Elige…</option><option>Celular</option><option>Documento</option><option>Correo</option><option>Alfanumérica</option></select>
+<div id="grupo-valor"><label for="valor">Llave</label><input id="valor" autocomplete="off"></div>
+<p class="ayuda" id="nota-alfa" hidden>La llave alfanumérica la genera el banco.</p>
+<label for="cuenta">Cuenta donde recibes</label>
+<select id="cuenta"><option value="1000000001">Ahorros · 1000000001</option><option value="1000000002">Corriente · 1000000002</option></select>
+<button class="principal">Crear llave</button>
+<div id="error" class="error" role="alert" hidden></div>
+<div id="exito" class="exito" role="status" hidden></div>
+</form></main>
+<script>
+exigirSesion();
+const tipo = document.getElementById('tipo');
+tipo.onchange = () => {
+  const alfa = tipo.value === 'Alfanumérica';
+  document.getElementById('grupo-valor').hidden = alfa;
+  document.getElementById('nota-alfa').hidden = !alfa;
+};
+async function pintarLlaves() {
+  const { datos } = await api('/api/llaves');
+  const p = datos.perfil || {};
+  document.getElementById('perfil').textContent = 'Tus datos registrados (práctica): documento ' + p.documento + ' · celular ' + p.celular + ' · correo ' + p.correo;
+  document.getElementById('sin-llaves').hidden = datos.llaves.length > 0;
+  document.getElementById('tabla-llaves').hidden = datos.llaves.length === 0;
+  document.querySelector('#tabla-llaves tbody').innerHTML = datos.llaves.map((l) =>
+    '<tr><td>' + l.tipo + '</td><td class="llave">' + l.llave + '</td><td>' + l.cuenta + '</td><td><button type="button" class="eliminar" data-llave="' + l.llave + '" aria-label="Eliminar ' + l.llave + '">Eliminar</button></td></tr>').join('');
+  document.querySelectorAll('button.eliminar').forEach((b) => { b.onclick = async () => {
+    pintarError(''); document.getElementById('exito').hidden = true;
+    const { estado, datos } = await api('/api/llaves/eliminar', { method: 'POST', body: JSON.stringify({ llave: b.dataset.llave }) });
+    if (estado !== 200) return pintarError(datos.error);
+    mostrarExito(datos.mensaje); pintarLlaves();
+  }; });
+}
+function mostrarExito(texto) { const c = document.getElementById('exito'); c.textContent = texto; c.hidden = false; }
+document.getElementById('f').onsubmit = async (e) => {
+  e.preventDefault(); pintarError(''); document.getElementById('exito').hidden = true;
+  const { estado, datos } = await api('/api/llaves', { method: 'POST', body: JSON.stringify({
+    tipo: tipo.value, valor: document.getElementById('valor').value, cuenta: document.getElementById('cuenta').value,
+  }) });
+  if (estado !== 201) return pintarError(datos.error);
+  mostrarExito(datos.mensaje); document.getElementById('valor').value = ''; pintarLlaves();
+};
+pintarLlaves();
+</script></body></html>

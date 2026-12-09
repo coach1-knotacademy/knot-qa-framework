@@ -1,0 +1,9 @@
+# Kit móvil del Banco Demo · lo que NO se sube.
+node_modules/
+# www/ se arma desde banco-demo/public en cada «npm run apk»: la fuente es una sola.
+www/
+# El APK se compila (npm run apk) o se descarga; no va en git.
+apps/*
+!apps/.gitkeep
+evidencias/
+.env

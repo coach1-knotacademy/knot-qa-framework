@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Banco Demo · Enviar con llave</title><link rel="stylesheet" href="/estilos.css"><script src="/comun.js"></script></head><body>
+<div class="practica">Sitio de práctica de un curso. No es un banco real: no escribas datos reales.</div>
+<header><strong>🏦 Banco Demo</strong><span><span id="nombre"></span><a href="/inicio">Mis cuentas</a><a href="/llaves">Llaves</a><a href="/enviar-llave">Enviar con llave</a><a href="/programados">Programados</a><a href="/pruebas">Pruebas</a><button id="salir">Salir</button></span></header>
+<main><h1>Enviar con llave</h1>
+<form id="f" novalidate>
+<label for="llave">Llave de quien recibe</label><input id="llave" autocomplete="off" placeholder="Celular, documento, correo o @llave">
+<label for="origen">Cuenta de origen</label>
+<select id="origen"><option value="1000000001">Ahorros · 1000000001</option><option value="1000000002">Corriente · 1000000002</option></select>
+<label for="monto">Monto</label><input id="monto" inputmode="numeric" autocomplete="off">
+<button class="principal" id="continuar">Continuar</button>
+</form>
+<section id="confirmacion" hidden>
+<h2>Confirma el envío</h2>
+<p>Le envías <strong id="conf-monto"></strong> a <strong id="conf-destinatario"></strong> (<span id="conf-entidad"></span>), llave <span id="conf-llave"></span>.</p>
+<label class="linea"><input id="acepto" type="checkbox"> Acepto el cobro del 4x1000</label>
+<button class="principal" id="enviar" type="button">Enviar</button>
+<button id="cambiar" type="button">Cambiar datos</button>
+</section>
+<div id="error" class="error" role="alert" hidden></div>
+<div id="comprobante" class="exito" role="status" hidden></div></main>
+<script>
+exigirSesion();
+const valor = (id) => document.getElementById(id).value.trim();
+const confirmacion = document.getElementById('confirmacion');
+document.getElementById('f').onsubmit = async (e) => {
+  e.preventDefault(); pintarError(''); document.getElementById('comprobante').hidden = true;
+  const { estado, datos } = await api('/api/llaves/consultar', { method: 'POST', body: JSON.stringify({ llave: valor('llave') }) });
+  if (estado !== 200) { confirmacion.hidden = true; return pintarError(datos.error); }
+  document.getElementById('conf-monto').textContent = pesos(Number(valor('monto')) || 0);
+  document.getElementById('conf-destinatario').textContent = datos.nombre;
+  document.getElementById('conf-entidad').textContent = datos.entidad;
+  document.getElementById('conf-llave').textContent = datos.llave;
+  document.getElementById('acepto').checked = false;
+  confirmacion.hidden = false;
+};
+document.getElementById('cambiar').onclick = () => { confirmacion.hidden = true; pintarError(''); };
+document.getElementById('enviar').onclick = async () => {
+  pintarError('');
+  if (!document.getElementById('acepto').checked) return pintarError('Debes aceptar el cobro del 4x1000');
+  const { estado, datos } = await api('/api/llaves/enviar', { method: 'POST', body: JSON.stringify({
+    llave: valor('llave'), origen: valor('origen'), monto: Number(valor('monto')),
+  }) });
+  if (estado !== 201) return pintarError(datos.error);
+  confirmacion.hidden = true;
+  const c = document.getElementById('comprobante');
+  c.innerHTML = '<strong>Envío exitoso</strong><br>Comprobante: <span id="numero">' + datos.comprobante + '</span><br>Para: <span id="destinatario">' + datos.destinatario + '</span> · <span id="entidad">' + datos.entidad + '</span><br>Monto: <span id="valor">' + pesos(datos.monto) + '</span><br>4x1000: <span id="gmf">' + pesos(datos.gmf) + '</span><br>Total debitado: <span id="total">' + pesos(datos.total) + '</span>';
+  c.hidden = false;
+};
+</script></body></html>

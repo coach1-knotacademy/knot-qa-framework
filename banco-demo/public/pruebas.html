@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Banco Demo · Herramientas de pruebas</title><link rel="stylesheet" href="/estilos.css"><script src="/comun.js"></script></head><body>
+<div class="practica">Sitio de práctica de un curso. No es un banco real: no escribas datos reales.</div>
+<header><strong>🏦 Banco Demo</strong><span><span id="nombre"></span><a href="/inicio">Mis cuentas</a><a href="/llaves">Llaves</a><a href="/enviar-llave">Enviar con llave</a><a href="/programados">Programados</a><a href="/pruebas">Pruebas</a><button id="salir">Salir</button></span></header>
+<main><h1>Herramientas de pruebas</h1>
+<p class="ayuda">Simula las herramientas del ambiente de pruebas: el reloj de tu sesión (para los pagos programados y la hora de corte). En un banco real esto no existe para el cliente.</p>
+<p>Hoy en el reloj de pruebas: <strong id="hoy">…</strong></p>
+<button class="principal" id="pasar-1" type="button">Pasar 1 día</button>
+<button class="principal" id="pasar-7" type="button">Pasar 7 días</button>
+<label for="hora">Poner la hora (HH:MM)</label><input id="hora" autocomplete="off" placeholder="20:15">
+<button class="principal" id="poner-hora" type="button">Poner hora</button>
+<div id="error" class="error" role="alert" hidden></div>
+<div id="exito" class="exito" role="status" hidden></div>
+<p class="ayuda">Al pasar los días se aplican los pagos programados que vencen: míralos en «Programados» y en «Mis cuentas».</p>
+</main>
+<script>
+exigirSesion();
+async function pintar(mensaje) {
+  const { datos } = await api('/api/pruebas/reloj');
+  document.getElementById('hoy').textContent = datos.texto;
+  const c = document.getElementById('exito'); c.textContent = mensaje || ''; c.hidden = !mensaje;
+}
+async function mover(cambio) {
+  pintarError('');
+  const { estado, datos } = await api('/api/pruebas/reloj', { method: 'POST', body: JSON.stringify(cambio) });
+  if (estado !== 200) return pintarError(datos.error);
+  pintar('Reloj movido');
+}
+document.getElementById('pasar-1').onclick = () => mover({ minutos: 1440 });
+document.getElementById('pasar-7').onclick = () => mover({ minutos: 7 * 1440 });
+document.getElementById('poner-hora').onclick = () => mover({ hora: document.getElementById('hora').value.trim() });
+pintar();
+</script></body></html>

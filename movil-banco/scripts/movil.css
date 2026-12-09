@@ -1,0 +1,9 @@
+/* Solo en el APK: ajustes de pantalla de celular. Las páginas y sus id son las mismas de la web. */
+header{flex-wrap:wrap;gap:8px;padding:12px 14px}
+header > span{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+header a,header button{margin-left:0;white-space:nowrap;padding:6px 10px}
+#nombre{flex-basis:100%;font-weight:600}
+main{margin:12px;padding:18px}
+.practica{font-size:12px}
+table{font-size:14px;table-layout:fixed}
+th,td{padding:6px 4px;word-break:break-word}

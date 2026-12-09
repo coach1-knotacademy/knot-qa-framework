@@ -10,6 +10,8 @@ const { calcularGmf, validarTransferencia, validarRecarga, hacerRecarga, RECARGA
 const { revisarCodigoDeIngreso, validarReglasNuevasDeTransferencia, registrarTransferencia, inscribirBeneficiario, moverReloj, minutosDelReloj, horaLegible } = require('./reglas');
 // Regla nueva (e), S9: firma con tarjeta de coordenadas (opt-in por sesión).
 const { activarFirma, pedirFirma, revisarFirma, tarjetaDeCoordenadas } = require('./reglas');
+// Llaves y pagos programados (proyecto final): solo agregadas. Ver el final de reglas.js.
+const { PERFILES, llavesDe, crearLlave, eliminarLlave, consultarLlave, MENSAJES_LLAVES, acreditarSiEsPropia, programarPago, cancelarPago, ejecutarPagosDelDia, programadosDe, hoyDelReloj } = require('./reglas');
 
 const PUERTO = Number(process.env.PUERTO_DEMO || 4000);
 // S6 · Con REDISENO=1, Recargas sale rediseñada para todos: "desarrollo publicó el rediseño".
@@ -22,6 +24,8 @@ const PAGINAS = {
   '/': 'login.html', '/otp': 'otp.html', '/inicio': 'inicio.html',
   '/transferir': 'transferir.html', '/recargas': 'recargas.html', '/buzon': 'buzon.html',
   '/estilos.css': 'estilos.css', '/comun.js': 'comun.js',
+  // Llaves y pagos programados (proyecto final).
+  '/llaves': 'llaves.html', '/enviar-llave': 'enviar-llave.html', '/programados': 'programados.html', '/pruebas': 'pruebas.html',
 };
 const USUARIOS = {
   ana: { clave: 'Clave123', nombre: 'Ana Pérez' },
@@ -103,6 +107,8 @@ async function api(req, res, url) {
   if (!sesion) return responder(res, 401, { error: 'Sesión no válida' });
 
   if (req.method === 'GET' && url.pathname === '/api/cuentas') {
+    // Llaves: los pagos programados cuya fecha ya llegó (en el reloj de pruebas) se aplican antes de mostrar saldos.
+    ejecutarPagosDelDia(sesion, () => crypto.randomInt(100000, 1000000));
     // Tarda a propósito, como un servicio real: sirve para aprender a esperar sin pausas fijas.
     return setTimeout(() => responder(res, 200, sesion.cuentas), 600);
   }
@@ -171,6 +177,55 @@ async function api(req, res, url) {
     if (!desafio || desafio.sesion !== sesion || desafio.codigo !== String(codigo)) return responder(res, 401, { error: 'Código incorrecto' });
     desafiosDeRecarga.delete(idDesafio);
     return recargar(res, sesion, desafio.recarga);
+  }
+
+  // ── Llaves y pagos programados (proyecto final) ──
+  const nombre = USUARIOS[sesion.usuario].nombre;
+  if (req.method === 'GET' && url.pathname === '/api/llaves') {
+    return responder(res, 200, { llaves: llavesDe(sesion), perfil: PERFILES[sesion.usuario] });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/llaves') {
+    const { estado, datos } = crearLlave(sesion, (await leerJson(req)) || {});
+    return responder(res, estado, datos);
+  }
+  if (req.method === 'POST' && url.pathname === '/api/llaves/eliminar') {
+    const { estado, datos } = eliminarLlave(sesion, (await leerJson(req)) || {});
+    return responder(res, estado, datos);
+  }
+  if (req.method === 'POST' && url.pathname === '/api/llaves/consultar') {
+    const { llave } = (await leerJson(req)) || {};
+    if (!String(llave ?? '').trim()) return responder(res, 400, { error: MENSAJES_LLAVES.vacia });
+    const destino = consultarLlave(sesion, llave, nombre);
+    if (!destino) return responder(res, 404, { error: MENSAJES_LLAVES.noExiste });
+    return responder(res, 200, { llave: destino.llave, nombre: destino.nombre, entidad: destino.entidad });
+  }
+  // Enviar a una llave: la llave lleva a una cuenta y desde ahí es la transferencia de siempre (mismas reglas, mismos bugs).
+  if (req.method === 'POST' && url.pathname === '/api/llaves/enviar') {
+    const { origen, llave, monto } = (await leerJson(req)) || {};
+    if (!String(llave ?? '').trim()) return responder(res, 400, { error: MENSAJES_LLAVES.vacia });
+    const destino = consultarLlave(sesion, llave, nombre);
+    if (!destino) return responder(res, 404, { error: MENSAJES_LLAVES.noExiste });
+    const { estado, datos } = transferir(sesion, { origen, destino: destino.cuenta, monto }, true);
+    if (estado === 201) acreditarSiEsPropia(sesion, destino.cuenta, monto);
+    return responder(res, estado, estado === 201 ? { ...datos, llave: destino.llave, destinatario: destino.nombre, entidad: destino.entidad } : datos);
+  }
+  if (req.method === 'GET' && url.pathname === '/api/programados') {
+    ejecutarPagosDelDia(sesion, () => crypto.randomInt(100000, 1000000));
+    return responder(res, 200, programadosDe(sesion));
+  }
+  if (req.method === 'POST' && url.pathname === '/api/programados') {
+    sesion.ultimoPago = (sesion.ultimoPago || 0) + 1;
+    const { estado, datos } = programarPago(sesion, (await leerJson(req)) || {}, nombre, sesion.ultimoPago);
+    return responder(res, estado, datos);
+  }
+  if (req.method === 'POST' && url.pathname === '/api/programados/cancelar') {
+    const { estado, datos } = cancelarPago(sesion, (await leerJson(req)) || {});
+    return responder(res, estado, datos);
+  }
+  // Ambiente de pruebas: qué día y qué hora es en el reloj de la sesión (los pagos de ese día ya quedan aplicados).
+  if (req.method === 'GET' && url.pathname === '/api/pruebas/reloj') {
+    ejecutarPagosDelDia(sesion, () => crypto.randomInt(100000, 1000000));
+    return responder(res, 200, hoyDelReloj(sesion));
   }
 
   return responder(res, 404, { error: 'No existe' });
