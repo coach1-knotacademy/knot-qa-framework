@@ -31,6 +31,7 @@ const servidor = (puerto: number, env: Record<string, string>) => ({
 
 export default defineConfig({
   testDir: 'pruebas',
+  testIgnore: 'gherkin.spec.ts', // tiene su propia configuración, sin servidores
   fullyParallel: true,
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],

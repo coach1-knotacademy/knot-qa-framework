@@ -2,6 +2,8 @@
 
 Duración máxima: **30 minutos**. Acompañamiento para que la persona participante instale el proyecto y pueda continuar con sus pruebas.
 
+**Actualización para el trabajo local:** después de `npm ci` en `agente-voz`, abre `agente-voz.code-workspace`, ejecuta `npm run gherkin` y abre `npm run reporte:gherkin` (`npm.cmd` en Windows). La persona ya puede escribir y ejecutar sus `.feature` sin programar TypeScript, iniciar servidores ni descargar Chromium. Usa [la guía de presentación](PRESENTACION_AGENTE_VOZ.md) para este recorrido y la exposición de ocho minutos; las alternativas del taller siguen disponibles si falla la instalación.
+
 ## Resultado esperado del acompañamiento
 
 Entregarle primero [EMPIEZA_AQUI.md](EMPIEZA_AQUI.md) y acompañarla sobre esos pasos. La guía extensa queda como referencia.
@@ -77,7 +79,8 @@ Para un defecto real o sembrado, mantén el esperado correcto y exige evidencia 
 |---|---|
 | Taller de voz | Los escenarios del catálogo corren contra el núcleo de Lía en memoria, modo guion; se guardan versiones y reportes |
 | Lía manual local o publicada | Comportamiento observado en esa aplicación, en ese ambiente y modo |
-| Suite `agente-voz/pruebas/` | Las verificaciones implementadas en sus `.spec.ts`; agregar un `.feature` no la amplía automáticamente |
+| `npm run gherkin` en `agente-voz` | Lee los `.feature` de especificaciones y ejecuta sus escenarios con el catálogo de voz; genera reporte y adjuntos |
+| `npm test` en `agente-voz` | Las otras pruebas implementadas en `.spec.ts`; tiene su configuración propia |
 | Kit `tests/voz/` | Oráculo sobre transcripciones; por defecto no transcribe audio nuevo ni evalúa telefonía |
 | GitHub Actions de la raíz | Solo lo que realmente ejecuta su workflow; no asumir cobertura de una suite anidada por ver el pipeline verde |
 

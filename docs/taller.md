@@ -18,7 +18,13 @@
 4. **Historial y diff** contra el padre. «Llevar esta versión al editor» funciona como un `git revert`.
 5. **Reporte** en HTML, que se puede descargar, o en Markdown para Trello y Jira.
 
-Todo queda en el navegador de quien lo usa (`localStorage`, con el prefijo `taller:`). «Descargar mi rama» y «Cargar una rama» funcionan como un `git bundle`. La clave separa los espacios; no es seguridad, porque la página es pública.
+En **modo conectado**, los commits y reportes se comparten con el servidor tras un push aceptado. En **modo local**, quedan únicamente en ese navegador (`localStorage`, con el prefijo `taller:`). «Descargar mi rama» conserva la historia completa como JSON.
+
+Si alguien ve más commits que el instructor, revisa el aviso de sincronización en Código: un pipeline local puede terminar aunque falle la subida. Usa **Subir cambios pendientes** desde el navegador donde se hicieron los commits. Al volver a entrar o traer cambios, el taller conserva los commits locales pendientes. Si las historias divergen, conserva la local y pide descargarla para integrar con el instructor; no fuerza la historia del servidor. No borres los datos del navegador antes de exportarla.
+
+Un pipeline rojo no oculta ni elimina un commit ya subido. El tablero cuenta commits compartidos, no borradores, pistas de IA ni reejecuciones de un mismo commit.
+
+El equipo de voz también puede escribir solo `.feature` y ejecutar desde VS Code: [instrucciones y workspace](../agente-voz/README.md#escribir-solo-gherkin-y-ver-el-resultado-desde-vs-code). Usa el mismo catálogo del taller, con reporte de Playwright por escenario y paso.
 
 ## Las piezas
 | Archivo | Qué es |

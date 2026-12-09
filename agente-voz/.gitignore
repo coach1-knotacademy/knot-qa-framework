@@ -8,3 +8,4 @@ playwright-report/
 # Solo para el instructor: nunca se publica
 HALLAZGOS_INSTRUCTOR.md
 pruebas/hallazgos.instructor.spec.ts
+reportes/

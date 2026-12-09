@@ -32,6 +32,13 @@
   const buscarCommit = (repo, sha) => repo.commits.find((c) => c.sha === sha) || null;
   const padreDe = (repo, commit) => (commit && commit.padre ? buscarCommit(repo, commit.padre) : null);
 
+  /** Compara historias sin descartar commits locales cuando vuelve la conexión. */
+  function estadoRamas(local, remota) {
+    const a = (local && local.commits) || [], b = (remota && remota.commits) || [];
+    if (a.slice(0, Math.min(a.length, b.length)).some((c, i) => c.sha !== b[i].sha)) return 'divergentes';
+    return a.length > b.length ? 'local-adelantada' : a.length < b.length ? 'remota-adelantada' : 'iguales';
+  }
+
   /** Hace un commit: { autor, mensaje, archivos: { 'ruta.feature': 'texto' }, fecha? }. Devuelve el commit. */
   async function commit(repo, { autor, mensaje, archivos, fecha, sembrado }) {
     const padre = head(repo);
@@ -186,7 +193,7 @@
     return r;
   }
 
-  const api = { PREFIJO, sha256, crearRepo, head, buscarCommit, padreDe, commit, hayCambios, diffLineas, contarDiff, diffDelCommit, compuerta, reglasDelEquipo, cargar, guardar, exportar, importar, quitarTildes, palabras };
+  const api = { PREFIJO, sha256, crearRepo, head, buscarCommit, padreDe, estadoRamas, commit, hayCambios, diffLineas, contarDiff, diffDelCommit, compuerta, reglasDelEquipo, cargar, guardar, exportar, importar, quitarTildes, palabras };
   if (enNode) module.exports = api;
   else raiz.TallerGit = api;
 })(typeof window !== 'undefined' ? window : globalThis);

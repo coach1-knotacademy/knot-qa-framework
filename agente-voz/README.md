@@ -35,6 +35,37 @@ Así se prueba como en un equipo real: las reglas son deterministas (se pueden r
 
 ## Cómo correrlo (local)
 
+### Escribir solo Gherkin y ver el resultado desde VS Code
+
+Para el recorrido completo, consulta la [guía de actualización y presentación con un guion de ocho minutos](../docs/guia/PRESENTACION_AGENTE_VOZ.md).
+
+Abre [`agente-voz.code-workspace`](agente-voz.code-workspace) con **Archivo → Abrir área de trabajo desde archivo**. Conserva el repositorio completo: este proyecto reutiliza el catálogo de `../laboratorio/`.
+
+1. Instala dependencias una vez con `npm ci` (`npm.cmd ci` en PowerShell).
+2. Edita [`especificaciones/agente-voz-llamadas.feature`](especificaciones/agente-voz-llamadas.feature), o agrega otro `.feature` en esa carpeta. Incluye los CP de tu equipo. No necesitas escribir TypeScript.
+3. En **Terminal → Ejecutar tarea**, elige **Voz: ejecutar Gherkin**.
+4. Ejecuta **Voz: ver reporte Gherkin**. Abre cada CP para ver sus pasos y los adjuntos de conversación, resumen y resultado. Para verlo dentro del editor, usa **Simple Browser: Show** con la dirección local que imprime la tarea. Detén el reporte con Ctrl+C al terminar.
+
+La extensión recomendada **Playwright Test for VS Code** permite ver esos mismos escenarios y resultados en el panel **Testing**; selecciona `playwright.gherkin.config.ts` si aparecen varias configuraciones. Guarda el `.feature` para actualizar la lista. **Voz: Gherkin interactivo** ofrece la vista UI de Playwright.
+
+Desde la terminal de `agente-voz`:
+
+```bash
+npm run gherkin                   # todos los .feature de especificaciones/ y subcarpetas
+npm run gherkin -- --grep CP-903   # un caso
+npm run reporte:gherkin           # último reporte de Gherkin
+```
+
+Para otro archivo: `FEATURES=especificaciones/mi.feature npm run gherkin` en macOS; `$env:FEATURES = 'especificaciones/mi.feature'; npm.cmd run gherkin` en PowerShell. Elimina la variable al terminar (`unset FEATURES` o `Remove-Item Env:FEATURES`).
+
+Esta corrida usa la API y el núcleo reales **en memoria, en modo guion**: no necesita iniciar `npm start`, descargar navegador ni tener clave de IA. Cada escenario y fila de Ejemplos recibe un sistema nuevo. Los casos `@ia` quedan omitidos y se prueban aparte con `npm run test:ia`. Los pasos desconocidos y los resultados incorrectos siguen fallando con su línea y el detalle.
+
+Los reportes quedan en `reportes/gherkin/` (HTML) y `reportes/gherkin.json`. Para compartir, comprime la carpeta HTML completa; la siguiente corrida la reemplaza. Las ejecuciones locales no suben commits ni reportes al tablero del taller.
+
+Los pasos disponibles son los de **Catálogo de pasos** en el taller de voz (`../laboratorio/catalogo-voz.js`). Por ejemplo, `Cuando Lia informa el monto y el contrato` verifica al cliente elegido antes de informar sus datos; `Y el cliente solicita hablar con un asesor humano` envía esa solicitud a la llamada.
+
+### Iniciar la aplicación para pruebas manuales
+
 ```bash
 cd agente-voz
 npm install

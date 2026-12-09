@@ -43,7 +43,19 @@
   let equipo = null, repo = null, sistema = null, archivo = null, corriendo = false, runVisto = null;
   // La nube (el servidor del taller): { token, rol, version }. Sin servidor, todo queda en este navegador (modo local).
   const API = DATOS.api || null;
-  let nube = null, soloLectura = false;
+  let nube = null, soloLectura = false, guardando = false;
+  const avisoSync = el('p', 'nota');
+  avisoSync.setAttribute('role', 'status');
+  $('estado-git').before(avisoSync);
+  const subir = el('button', '', 'Subir cambios pendientes');
+  subir.type = 'button'; subir.hidden = true;
+  $('pull').after(subir);
+  function estadoSync(mensaje) {
+    if (nube) nube.aviso = mensaje;
+    avisoSync.textContent = mensaje;
+    subir.hidden = !nube || soloLectura;
+    subir.disabled = guardando || corriendo;
+  }
   async function pedir(metodo, ruta, cuerpo, ms) {
     const control = new AbortController();
     const reloj = setTimeout(() => control.abort(), ms || 9000);
@@ -63,17 +75,57 @@
     if (!nube || soloLectura) return { ok: true };
     try {
       const r = await pedir('PUT', '/repo', { repo: paraSubir(), base: nube.version });
-      if (r.estado === 200) { nube.version = r.datos.version; return { ok: true }; }
+      if (r.estado === 200) {
+        nube.version = r.datos.version;
+        estadoSync(`Compartido con el equipo: ${plural(repo.commits.length, 'commit', 'commits')} y los reportes subidos al servidor.`);
+        return { ok: true };
+      }
+      estadoSync('Pendiente de subir: ' + (r.datos.motivo || r.datos.error || 'El servidor no aceptó el push') + '. Tu historia sigue guardada en este navegador.');
       return { ok: false, motivo: r.datos.motivo || r.datos.error || 'El servidor no aceptó el push', estado: r.estado };
-    } catch (e) { return { ok: false, motivo: 'Sin conexión con el servidor: el commit queda en este navegador. Vuelve a intentar el push más tarde', estado: 0 }; }
+    } catch (e) {
+      const motivo = 'Sin conexión: los commits y reportes están solo en este navegador. Usa «Subir cambios pendientes» al recuperar la conexión';
+      estadoSync(motivo);
+      return { ok: false, motivo, estado: 0 };
+    }
   }
   /** git pull: trae la rama del servidor. Lo que tienes sin commit en el editor no se toca. */
   async function pull() {
     const r = await pedir('GET', '/repo' + (soloLectura ? '?equipo=' + encodeURIComponent(equipo.id) : ''));
     if (r.estado !== 200) throw new Error(r.datos.error || 'No se pudo traer la rama');
-    if (r.datos.repo) { repo = r.datos.repo; nube.version = r.datos.version; if (!soloLectura) G.guardar(almacen, repo); }
+    const local = soloLectura ? null : repo || G.cargar(almacen, equipo.id);
+    const relacion = G.estadoRamas(local, r.datos.repo);
+    nube.version = r.datos.version;
+    if (local && (relacion === 'local-adelantada' || relacion === 'divergentes')) {
+      repo = local;
+      estadoSync(relacion === 'divergentes'
+        ? 'Hay historias distintas en este navegador y en el servidor. Conservamos tus commits: descarga tu rama y compártela con el instructor para reunir los cambios.'
+        : `Hay ${plural(local.commits.length - ((r.datos.repo && r.datos.repo.commits.length) || 0), 'commit pendiente', 'commits pendientes')} en este navegador. Pulsa «Subir cambios pendientes» para compartirlos.`);
+    } else {
+      repo = r.datos.repo;
+      // Un push puede subir el commit y fallar después de correr el pipeline. No pierdas ese reporte al reintentar.
+      if (repo && local && relacion === 'iguales') {
+        const runs = new Map();
+        for (const run of (repo.ejecuciones || []).concat(local.ejecuciones || [])) {
+          const clave = JSON.stringify([run.sha, run.n, run.fecha, run.evento]);
+          const anterior = runs.get(clave);
+          if (!anterior || run.estado !== 'corriendo') runs.set(clave, run);
+        }
+        repo.ejecuciones = Array.from(runs.values()).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+      }
+      estadoSync(`Rama del servidor: ${plural(repo ? repo.commits.length : 0, 'commit', 'commits')}.`);
+    }
+    if (repo && !soloLectura) G.guardar(almacen, repo);
     return r.datos;
   }
+  subir.addEventListener('click', async () => {
+    if (guardando || corriendo) return;
+    guardando = true; subir.disabled = true;
+    try {
+      await pull(); // renueva la versión sin descartar commits pendientes
+      await push();
+    } catch (err) { estadoSync(err.message + '. Tus commits siguen en este navegador.'); }
+    finally { guardando = false; subir.disabled = false; pintarHistorial(); pintarCambios(); }
+  });
 
   // ───────────── Entrar ─────────────
   const selEquipo = $('equipo');
@@ -147,6 +199,7 @@
     $('chip-rango').textContent = equipo.rango ? `CP-${equipo.rango[0]} a CP-${equipo.rango[1]}` : '';
     $('chip-modo').textContent = soloLectura ? 'solo lectura (tablero)' : nube ? 'conectado · rama compartida' : 'modo local · solo este navegador';
     $('chip-modo').className = 'chip ' + (nube ? 'modo-nube' : 'modo-local');
+    estadoSync(nube ? nube.aviso || 'Rama compartida con el equipo.' : 'Modo local: los commits y reportes quedan solo en este navegador. Descarga tu rama para compartirla con el instructor.');
     $('nombre-archivo').textContent = archivo;
     ['form-commit', 'ia-card', 'pull', 'exportar'].forEach((id) => { $(id).hidden = soloLectura || (id === 'pull' && !nube) || (id === 'ia-card' && !nube); });
     $('cargar-rama').hidden = soloLectura;
@@ -230,60 +283,59 @@
   // ── Commit (y push): la compuerta, el commit y el pipeline ──
   $('form-commit').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    if (corriendo) return;
-    const mensaje = $('mensaje').value.trim();
-    const autor = $('autor').value.trim() || equipo.nombre;
-    const terminal = $('terminal-commit');
-    terminal.textContent = '';
-    const linea = (t, clase) => terminal.appendChild(el('span', clase || '', t + '\n'));
-    linea(`$ git commit -m "${mensaje}"`, 't-cmd');
-    if (mensaje.length < 8) { linea('error: el mensaje del commit dice QUÉ cambió y POR QUÉ (mínimo 8 letras). Ejemplo: «CP-601: el idioma va en el Dado»', 't-mal'); return; }
-    if (!G.hayCambios(repo, { [archivo]: area.value })) { linea('nada para hacer commit: el archivo es igual al último commit', 't-mal'); return; }
-    linea('pre-commit: compuerta de datos reales…');
-    const vetado = await G.compuerta(area.value, DATOS.vetados);
-    if (vetado.length) {
-      vetado.forEach((v) => linea(`  ✗ línea ${v.linea}: ${v.motivo}`, 't-mal'));
-      linea('pre-commit: RECHAZADO. El commit no se hizo. Una vez en el historial, un dato real queda para siempre (aunque lo borres después).', 't-mal');
-      return;
-    }
-    linea('  ✓ sin datos reales', 't-bien');
-    if (nube) {
-      // Antes de escribir encima: ¿la rama del servidor sigue como la dejé? (si otro integrante hizo push, primero pull)
-      let remota = null;
-      try { remota = await pedir('GET', '/repo'); } catch (e) { remota = null; }
-      if (remota && remota.estado === 200 && remota.datos.version !== nube.version) {
-        linea(`! [rejected] ${repo.rama} (fetch first): otro integrante hizo push. Pulsa «Traer cambios (git pull)» y vuelve a hacer el commit; lo que escribiste sigue en el editor.`, 't-mal');
+    if (corriendo || guardando) return;
+    guardando = true;
+    try {
+      const mensaje = $('mensaje').value.trim();
+      const autor = $('autor').value.trim() || equipo.nombre;
+      const terminal = $('terminal-commit');
+      terminal.textContent = '';
+      const linea = (t, clase) => terminal.appendChild(el('span', clase || '', t + '\n'));
+      linea(`$ git commit -m "${mensaje}"`, 't-cmd');
+      if (mensaje.length < 8) { linea('error: el mensaje del commit dice QUÉ cambió y POR QUÉ (mínimo 8 letras). Ejemplo: «CP-601: el idioma va en el Dado»', 't-mal'); return; }
+      if (!G.hayCambios(repo, { [archivo]: area.value })) { linea('nada para hacer commit: el archivo es igual al último commit', 't-mal'); return; }
+      linea('pre-commit: compuerta de datos reales…');
+      const vetado = await G.compuerta(area.value, DATOS.vetados);
+      if (vetado.length) {
+        vetado.forEach((v) => linea(`  ✗ línea ${v.linea}: ${v.motivo}`, 't-mal'));
+        linea('pre-commit: RECHAZADO. El commit no se hizo. Una vez en el historial, un dato real queda para siempre (aunque lo borres después).', 't-mal');
         return;
       }
-    }
-    const c = await G.commit(repo, { autor, mensaje, archivos: { [archivo]: area.value } });
-    const { mas, menos } = G.contarDiff(G.diffLineas((G.padreDe(repo, c) || { archivos: {} }).archivos[archivo] || '', c.archivos[archivo]));
-    linea(`[${repo.rama} ${c.sha}] ${mensaje}`, 't-bien');
-    linea(` 1 archivo cambiado, ${plural(mas, 'línea agregada', 'líneas agregadas')} (+), ${plural(menos, 'línea quitada', 'líneas quitadas')} (−)`);
-    linea(`$ git push origin ${repo.rama}`, 't-cmd');
-    if (nube) {
-      const r = await push();
-      if (!r.ok) {
-        if (r.estado !== 0) {
-          repo.commits.pop(); // el commit no entró al remoto: se deshace aquí (el texto sigue en el editor)
-          linea(`! [rejected] ${r.motivo}`, 't-mal');
-          G.guardar(almacen, repo); pintarCambios(); pintarHistorial();
+      linea('  ✓ sin datos reales', 't-bien');
+      if (nube) {
+        // Antes de escribir encima: ¿la rama del servidor sigue como la dejé? (si otro integrante hizo push, primero pull)
+        let remota = null;
+        try { remota = await pedir('GET', '/repo'); } catch (e) { remota = null; }
+        if (remota && remota.estado === 200 && remota.datos.version !== nube.version) {
+          linea(`! [rejected] ${repo.rama} (fetch first): otro integrante hizo push. Pulsa «Traer cambios (git pull)» y vuelve a hacer el commit; lo que escribiste sigue en el editor.`, 't-mal');
           return;
         }
-        linea(`  ! ${r.motivo}`, 't-mal');
-      } else linea(`  → subido al servidor: tu equipo ya lo ve. El push dispara el pipeline (on: push).`, 't-bien');
-    } else linea(`  → el push dispara el pipeline (on: push). Míralo en la pestaña «Pipeline».`, 't-bien');
-    almacen.removeItem(BORRADOR());
-    G.guardar(almacen, repo);
-    $('mensaje').value = '';
-    pintarCambios(); pintarHistorial();
-    pestaña('panel-pipeline');
-    await correrPipeline(c, { evento: 'push' });
-    await push(); // la ejecución también queda en el servidor
-    // El ayudante lee el commit y su pipeline y deja una pista (si el equipo lo tiene encendido).
-    if (nube && $('pistas-auto').checked) { pestaña('panel-codigo'); pedirPistas(); }
+      }
+      const c = await G.commit(repo, { autor, mensaje, archivos: { [archivo]: area.value } });
+      G.guardar(almacen, repo); // sobrevive a cerrar la página mientras el push está pendiente
+      const { mas, menos } = G.contarDiff(G.diffLineas((G.padreDe(repo, c) || { archivos: {} }).archivos[archivo] || '', c.archivos[archivo]));
+      linea(`[${repo.rama} ${c.sha}] ${mensaje}`, 't-bien');
+      linea(` 1 archivo cambiado, ${plural(mas, 'línea agregada', 'líneas agregadas')} (+), ${plural(menos, 'línea quitada', 'líneas quitadas')} (−)`);
+      linea(`$ git push origin ${repo.rama}`, 't-cmd');
+      if (nube) {
+        const r = await push();
+        if (!r.ok) {
+          linea(`  ! ${r.motivo}`, 't-mal');
+        } else linea(`  → subido al servidor: tu equipo ya lo ve. El push dispara el pipeline (on: push).`, 't-bien');
+      } else linea(`  → el push dispara el pipeline (on: push). Míralo en la pestaña «Pipeline».`, 't-bien');
+      almacen.removeItem(BORRADOR());
+      G.guardar(almacen, repo);
+      $('mensaje').value = '';
+      pintarCambios(); pintarHistorial();
+      pestaña('panel-pipeline');
+      await correrPipeline(c, { evento: 'push' });
+      await push(); // la ejecución también queda en el servidor
+      // El ayudante lee el commit y su pipeline y deja una pista (si el equipo lo tiene encendido).
+      if (nube && $('pistas-auto').checked) { pestaña('panel-codigo'); pedirPistas(); }
+    } finally { guardando = false; subir.disabled = false; pintarCambios(); }
   });
   $('pull').addEventListener('click', async () => {
+    if (guardando || corriendo) return;
     const terminal = $('terminal-commit');
     terminal.textContent = '';
     terminal.appendChild(el('span', 't-cmd', `$ git pull origin ${repo.rama}\n`));

@@ -2,11 +2,13 @@
 
 **Empieza por la [guía corta de instalación](EMPIEZA_AQUI.md): dos programas, descargar el proyecto, instalar sus componentes y abrir Lía.** Este documento contiene el detalle para consultar después.
 
+**Para trabajar en VS Code y preparar la exposición:** [descarga, ejecución local, reporte y guion de presentación de ocho minutos](PRESENTACION_AGENTE_VOZ.md).
+
 Guía para trabajar con Lía, el agente de cobranza ficticio del curso. Pensada para una persona que hace pruebas manuales y empieza con automatización. Preparada el 4 de diciembre de 2026.
 
 **Objetivo del acompañamiento inicial (máximo 30 minutos):** dejar listo el acceso a Lía, escribir y ejecutar un caso Gherkin y guardar su reporte. Instalar Node y VS Code, descargar el proyecto y arrancar Lía localmente si las descargas y los permisos lo permiten dentro de ese tiempo.
 
-**Para empezar:** sigue el [guion de 30 minutos](GUIA_INSTRUCTOR.md). La instalación mínima usa solo `agente-voz`: `npm ci` y `npm start` (`npm.cmd` en Windows). El Gherkin se escribe y ejecuta en el taller. Las dos instalaciones completas, Chromium, las suites locales y el kit de transcripciones de esta guía quedan como consulta para continuar después.
+**Para empezar:** sigue el [guion de 30 minutos](GUIA_INSTRUCTOR.md). La instalación mínima usa solo `agente-voz`: `npm ci` y `npm run gherkin` (`npm.cmd` en Windows). También puedes escribir y ejecutar Gherkin en el taller sin instalar. `npm start` abre Lía para pruebas manuales. Las dos instalaciones completas, Chromium, las otras suites locales y el kit de transcripciones quedan como consulta para continuar después.
 
 No necesitas aprender TypeScript para empezar. Ya sabes lo principal: preparar datos, ejecutar un caso y decidir si el comportamiento cumple la regla.
 
@@ -224,6 +226,14 @@ La fecha de la llamada es parte del dato de prueba. No la dejes dependiendo del 
 Si solo necesitas la aplicación sin servidor, abre `agente-voz/pages/index.html` en el navegador. Para escribir y ejecutar los escenarios de voz, abre `laboratorio/taller.html`; es el taller local, con el mismo catálogo. Revisa siempre su indicador de conexión y exporta tu rama.
 
 ## 7. Ejecutar pruebas locales y abrir su reporte
+
+### Ejecutar tus propios escenarios de voz desde VS Code
+
+Abre `agente-voz/agente-voz.code-workspace`. Escribe tus casos en `agente-voz/especificaciones/agente-voz-llamadas.feature` (o agrega otro `.feature`). En **Terminal → Ejecutar tarea**, elige **Voz: ejecutar Gherkin** y después **Voz: ver reporte Gherkin**. También puedes usar el panel Testing con la extensión Playwright y la configuración `playwright.gherkin.config.ts`.
+
+Desde una terminal en `agente-voz`: `npm run gherkin` y `npm run reporte:gherkin` (`npm.cmd` en Windows). No necesitas iniciar servidores ni descargar un navegador para estos casos de guion. El reporte muestra cada paso y adjunta la conversación y el resumen; queda en `agente-voz/reportes/gherkin/`. Usa los pasos del catálogo de voz del taller. Los escenarios `@ia` se omiten en esta corrida.
+
+Esto ejecuta lo que escribes en Gherkin; las secciones siguientes corresponden a las suites de TypeScript ya implementadas. [Guía completa del ejecutor](../../agente-voz/README.md#escribir-solo-gherkin-y-ver-el-resultado-desde-vs-code).
 
 Abre una **segunda terminal** en VS Code. Verifica la carpeta antes de copiar comandos. Playwright inicia sus propios servidores de prueba; no hay que iniciar manualmente los puertos 4311 y 4313. El demo manual de 4310 puede seguir abierto.
 

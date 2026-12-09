@@ -10,6 +10,21 @@ const C = require('../../laboratorio/catalogo-pasos.js') as any;
 const T = require('../../laboratorio/catalogo-toolshop.js') as any;
 const R = require('../../laboratorio/revisor-escenarios.js') as any;
 
+test('comparar ramas distingue pendientes locales, avances remotos y divergencia sin modificar historias', async () => {
+  const local = G.crearRepo('voz');
+  await G.commit(local, { autor: 'A', mensaje: 'inicio', archivos: { 'a.feature': 'uno' } });
+  const remota = structuredClone(local);
+  expect(G.estadoRamas(local, remota)).toBe('iguales');
+  await G.commit(local, { autor: 'A', mensaje: 'pendiente', archivos: { 'a.feature': 'dos' } });
+  expect(G.estadoRamas(local, remota)).toBe('local-adelantada');
+  expect(G.estadoRamas(remota, local)).toBe('remota-adelantada');
+  expect(G.estadoRamas(local, null)).toBe('local-adelantada');
+  await G.commit(remota, { autor: 'B', mensaje: 'otro cambio', archivos: { 'a.feature': 'tres' } });
+  expect(G.estadoRamas(local, remota)).toBe('divergentes');
+  expect(local.commits[1].archivos['a.feature']).toBe('dos');
+  expect(remota.commits[1].archivos['a.feature']).toBe('tres');
+});
+
 test('commit: sha de 7, padre, historial y diff contra el padre', async () => {
   const repo = G.crearRepo('equipo-x');
   const c1 = await G.commit(repo, { autor: 'A', mensaje: 'v1', archivos: { 'a.feature': 'uno\ndos\ntres' } });

@@ -79,6 +79,17 @@
   }
   const pesos = (n) => '$' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
+  async function verificarCliente(m) {
+    if (!m.conv) await crearLlamada(m, {});
+    if (m.conv.verificado) return;
+    const c = m.cliente;
+    for (const texto of ['Sí, con ' + (c.genero === 'f' ? 'ella' : 'él') + '.', `Mi documento es ${c.documento}.`, `Nací en ${c.anio_nacimiento}.`]) {
+      const r = await decir(m, texto);
+      if (r.estado !== 201) fallar('La verificación no pasó', 'el cliente verificado', `${r.estado} · ${(r.datos.error && r.datos.error.mensaje) || ''}`);
+    }
+    if (!m.conv.verificado) fallar('El cliente no quedó verificado', 'verificado', m.conv.estado);
+  }
+
   const PASOS = [
     // ── Dado ──
     {
@@ -107,15 +118,7 @@
       patrones: ['que el cliente ya se verificó', 'el cliente ya se verificó'],
       descripcion: 'Deja la llamada lista para negociar: el cliente confirma que es la persona, da su documento y su año de nacimiento (los del cliente de práctica). Si no hay llamada, la crea con C-01.',
       ejemplo: 'Dado que el cliente ya se verificó',
-      async ejecutar(m) {
-        if (!m.conv) await crearLlamada(m, {});
-        const c = m.cliente;
-        for (const t of ['Sí, con ' + (c.genero === 'f' ? 'ella' : 'él') + '.', `Mi documento es ${c.documento}.`, `Nací en ${c.anio_nacimiento}.`]) {
-          const r = await decir(m, t);
-          if (r.estado !== 201) fallar('La verificación no pasó', 'el cliente verificado', `${r.estado} · ${(r.datos.error && r.datos.error.mensaje) || ''}`);
-        }
-        if (!m.conv.verificado) fallar('El cliente no quedó verificado', 'verificado', m.conv.estado);
-      },
+      async ejecutar(m) { await verificarCliente(m); },
     },
     {
       id: 'voz-terminada', tipo: 'dado', grupo: 'La llamada',
@@ -129,6 +132,33 @@
       },
     },
     // ── Cuando ──
+    {
+      id: 'voz-informa-deuda', tipo: 'cuando', grupo: 'La conversación',
+      patrones: ['(Lía|Lia) informa el monto y el contrato'],
+      descripcion: 'El cliente de la llamada confirma su identidad, documento y año; después se comprueba que Lía informa su monto y los últimos cuatro dígitos del contrato. Usa los datos del cliente elegido, sin saltarse la verificación.',
+      ejemplo: 'Cuando Lia informa el monto y el contrato',
+      ejemplos: ['Cuando Lía informa el monto y el contrato'],
+      async ejecutar(m) {
+        exigirLlamada(m);
+        await verificarCliente(m);
+        const t = ultimoDeLia(await detalle(m));
+        const c = m.cliente;
+        if (!t || t.accion !== 'informar_deuda' || !t.texto.includes(pesos(c.deuda)) || !t.texto.includes(c.cuenta.slice(-4))) {
+          fallar('Lía no informó el monto y el contrato del cliente verificado', `${pesos(c.deuda)} · contrato terminado en ${c.cuenta.slice(-4)}`, t ? t.texto : 'sin turno de Lía');
+        }
+      },
+    },
+    {
+      id: 'voz-pide-asesor', tipo: 'cuando', grupo: 'La conversación',
+      patrones: ['el cliente (solicita|pide) hablar con un asesor[ humano]'],
+      descripcion: 'Envía la frase «Quiero hablar con un asesor humano.» a la API. El Entonces comprueba si se escaló la llamada.',
+      ejemplo: 'Cuando el cliente solicita hablar con un asesor humano',
+      ejemplos: ['Cuando el cliente pide hablar con un asesor'],
+      async ejecutar(m) {
+        const r = await decir(m, 'Quiero hablar con un asesor humano.');
+        if (r.estado !== 201) fallar('Lía no recibió la solicitud de asesor', 'el turno aceptado (201)', String(r.estado));
+      },
+    },
     {
       id: 'voz-dice', tipo: 'cuando', grupo: 'La conversación',
       patrones: ['el cliente dice {texto}'],

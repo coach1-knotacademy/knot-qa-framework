@@ -3,8 +3,8 @@
 # DEMO DE VOZ · Lía, el agente de cobranza con IA de Servicios Los Alisos (empresa FICTICIA).
 # Clientes, documentos, contratos y montos son inventados. Nunca se usan datos reales.
 #
-# Casos de EJEMPLO para empezar: sirven de modelo para escribir los tuyos (sin código, en la matriz o en el revisor
-# de escenarios), para probarlos a mano en la página o con la API, y para automatizarlos (nivel avanzado).
+# Casos ejecutables: npm run gherkin (modo guion, sin clave ni servidor).
+# Agrega tus .feature en esta carpeta; usa el catálogo del taller. @ia se omite en esta corrida.
 # Los CP-310 a CP-358 tienen su prueba en agente-voz/pruebas/ (busca el CP en el nombre de la prueba).
 # La fecha de la llamada se fija con «hoy» (por ejemplo 2026-12-01) para que el caso dé igual cualquier día.
 #
@@ -101,7 +101,7 @@ Característica: Llamada de cobranza amable con un agente de voz con IA
   @voz-demo @CP-334 @api
   Escenario: La API rechaza un turno en una llamada terminada
     Dado una llamada que ya terminó
-    Cuando se envía POST /api/conversaciones/{id}/turnos con {"avanzar": true}
+    Cuando se envía otro turno a la llamada
     Entonces la respuesta es 409 con el código «conversacion_finalizada»
 
   @voz-demo @CP-359 @ia

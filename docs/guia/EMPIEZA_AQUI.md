@@ -2,6 +2,8 @@
 
 Esta es la guía corta para dejar el proyecto en tu computador y hacer tu primera prueba. Sigue los pasos en orden. Solo necesitas conexión a internet para descargar e instalar.
 
+Para actualizar una instalación y preparar la exposición, sigue [el recorrido local y el guion de presentación](PRESENTACION_AGENTE_VOZ.md).
+
 ## 1. Instala dos programas
 
 - **Node.js:** entra a https://nodejs.org/en/download y selecciona la versión **22.x** para tu sistema. Descarga el instalador y sigue sus pasos, dejando las opciones normales, incluido npm.
@@ -62,7 +64,23 @@ Para comprobar que funciona, elige **modo guion**, inicia una llamada y usa **Av
 
 ## 5. Escribe tu Gherkin y descarga un reporte
 
-Para esta primera práctica usarás el taller, que ya sabe ejecutar los pasos de voz:
+Puedes ejecutar tus propios `.feature` desde VS Code. En **Archivo → Abrir área de trabajo desde archivo**, selecciona `agente-voz/agente-voz.code-workspace`. Edita `especificaciones/agente-voz-llamadas.feature`, guarda el archivo y, en una terminal ubicada en `agente-voz`, ejecuta:
+
+```powershell
+# Windows
+npm.cmd run gherkin -- --grep "CP-90[1-3]"
+npm.cmd run reporte:gherkin
+```
+
+```bash
+# Mac
+npm run gherkin -- --grep "CP-90[1-3]"
+npm run reporte:gherkin
+```
+
+También están las tareas **Voz: ejecutar Gherkin** y **Voz: ver reporte Gherkin** en **Terminal → Ejecutar tarea**. La primera ejecuta todos los `.feature` de la carpeta de especificaciones. No necesitas iniciar Lía manualmente para esta corrida de guion. El reporte muestra los pasos y adjunta la conversación y el resumen. Conserva la carpeta completa `reportes/gherkin` antes de volver a ejecutar. Detén el servidor del reporte con Ctrl+C al terminar.
+
+**Si prefieres trabajar sin instalar**, el taller también ejecuta los pasos de voz:
 
 1. Abre https://coach1-knotacademy.github.io/knot-qa-framework/taller.html.
 2. Selecciona **Equipo Agente de voz**. El instructor te entrega la clave.
@@ -73,7 +91,7 @@ Para esta primera práctica usarás el taller, que ya sabe ejecutar los pasos de
 7. Espera a que termine el pipeline y abre **Reporte**. Lee el resultado del caso y sus pasos.
 8. Pulsa **Descargar reporte** y **Descargar mi rama**. Guarda también una copia de tu texto con extensión `.feature`.
 
-**Dónde queda cada cosa:** Lía se abre en tu computador; tu Gherkin se escribe y ejecuta en el taller. Guardar un `.feature` en VS Code por sí solo no lo ejecuta. El taller prueba Lía en modo guion dentro del navegador; esta corrida no es una prueba contra tu servidor local.
+**Dónde queda cada cosa:** en VS Code guardas el `.feature` y lo ejecutas con `npm run gherkin`; su reporte queda en tu computador. En el taller se guardan la rama y sus ejecuciones, y hay que comprobar la subida para compartirlas. Ninguna de esas rutas sube automáticamente el trabajo de la otra. Ambas prueban el núcleo y la API de Lía en memoria, en modo guion.
 
 Revisa el indicador del taller: **«conectado · rama compartida»** permite compartir la rama con el equipo. **«modo local · solo este navegador»** significa que debes conservar ese navegador y descargar el respaldo. Un caso rojo requiere comparar esperado y obtenido; no cambies el esperado solo para obtener verde.
 
@@ -102,4 +120,4 @@ Guarda el enlace del taller en favoritos.
 | La instalación no descarga o termina con error | Guarda una captura del error y pide apoyo; mientras tanto usa https://coach1-knotacademy.github.io/knot-qa-framework/agente-voz.html y el taller |
 | No está disponible el modo IA | Usa **guion**; no necesitas claves de IA para esta práctica |
 
-La instalación está terminada cuando puedes abrir Lía en `127.0.0.1:4310`. El recorrido de pruebas está terminado cuando ejecutaste tu caso en el taller y guardaste su reporte.
+La instalación manual está terminada cuando puedes abrir Lía en `127.0.0.1:4310`. El recorrido de pruebas está terminado cuando ejecutaste tu caso desde VS Code o en el taller, leíste el resultado y guardaste su reporte.

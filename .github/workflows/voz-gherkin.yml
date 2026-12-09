@@ -1,0 +1,43 @@
+name: Gherkin del agente de voz
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'agente-voz/**'
+      - 'laboratorio/catalogo-pasos.js'
+      - 'laboratorio/catalogo-voz.js'
+      - 'laboratorio/revisor-escenarios.js'
+      - '.github/workflows/voz-gherkin.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  escenarios:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: agente-voz
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: agente-voz/package-lock.json
+      - run: npm ci
+      - run: npm run tipos
+      - run: npm run gherkin
+      - name: Guardar el reporte y sus adjuntos
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: voz-gherkin-${{ runner.os }}
+          path: agente-voz/reportes/
+          if-no-files-found: warn
