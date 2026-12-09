@@ -25,6 +25,8 @@ Así se prueba como en un equipo real: las reglas son deterministas (se pueden r
 
 ## Qué hacer según tu nivel
 
+**Para empezar paso a paso:** [guía de instalación, taller de Gherkin y reportes](../docs/guia/README.md), con rutas para Windows y macOS.
+
 **Sin código.** Abre la página, elige cliente, perfil y modo, y habla como cliente (o deja que hable el simulado). Registra cada caso en tu matriz: precondición, pasos, esperado, obtenido y evidencia (captura del panel «Lo que registra el agente» o de la evaluación). Escribe tus casos en Gherkin con `especificaciones/agente-voz.feature` como modelo.
 
 **Medio.** Usa la **consola de API** de la página (sección 4) o Postman (`postman/`): crea llamadas, manda turnos, revisa los códigos de error, los filtros y la paginación. Compara lo que **dice** Lía con lo que **guarda** la API (datos, resumen, turnos). El esquema está en [`API.md`](API.md).

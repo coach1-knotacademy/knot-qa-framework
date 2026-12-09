@@ -4,6 +4,8 @@ Framework de automatización de práctica del **Bootcamp de QA & Automatización
 
 ## Cómo empezar
 
+**Pruebas del agente de voz:** [guía de instalación, Gherkin, ejecución y reporte](docs/guia/README.md). Incluye una práctica lista para el taller y una ficha de resultados.
+
 | Ruta | Necesitas | Pasos |
 |---|---|---|
 | **1 · En tu equipo** | Poder ejecutar programas | Descarga el repo (**Code → Download ZIP**), clic derecho en el ZIP → **Propiedades → Desbloquear**, extráelo fuera de OneDrive y haz **doble clic en `preparar.cmd`**. Cuando diga **LISTO**, en esa misma ventana: `npm.cmd run retos:s03` |
