@@ -20,6 +20,11 @@ export class PaginaTransferir extends PaginaBase {
   private readonly campoMonto: Locator;
   private readonly casilla4x1000: Locator;
   private readonly botonTransferir: Locator;
+  /** Firma con tarjeta de coordenadas (regla e): el panel aparece solo si el banco pide una coordenada. */
+  readonly panelDeFirma: Locator;
+  private readonly coordenadaPedida: Locator;
+  private readonly campoCoordenada: Locator;
+  private readonly botonFirmar: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -29,6 +34,23 @@ export class PaginaTransferir extends PaginaBase {
     this.campoMonto = page.getByLabel('Monto');
     this.casilla4x1000 = page.getByLabel('Acepto el cobro del 4x1000');
     this.botonTransferir = page.getByRole('button', { name: 'Transferir' });
+    this.panelDeFirma = page.getByRole('heading', { name: 'Firma con tu tarjeta de coordenadas' });
+    // La coordenada no tiene rol ni etiqueta propia: es un id pactado con desarrollo (como un data-testid).
+    this.coordenadaPedida = page.locator('#coordenada');
+    this.campoCoordenada = page.getByLabel('Valor de la coordenada');
+    this.botonFirmar = page.getByRole('button', { name: 'Firmar', exact: true });
+  }
+
+  /** Espera a que el banco pida la coordenada y la devuelve (por ejemplo «C5»). La elige el banco, no la prueba. */
+  async coordenadaQuePideElBanco(): Promise<string> {
+    await this.coordenadaPedida.waitFor();
+    return (await this.coordenadaPedida.innerText()).trim();
+  }
+
+  /** Escribe el valor de la coordenada y pulsa Firmar. */
+  async firmar(valor: string): Promise<void> {
+    await this.campoCoordenada.fill(valor);
+    await this.botonFirmar.click();
   }
 
   /** Llena el formulario y pulsa Transferir. */

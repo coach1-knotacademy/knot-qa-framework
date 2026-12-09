@@ -97,6 +97,9 @@ export default defineConfig({
     { name: 'unidad', testDir: 'tests/retos-s04' },
     // S5 · Recargas a celular: Page Object, Factory y bloqueos reales (código, límite, operador caído).
     { name: 'recargas', testDir: 'tests/recargas', use: conNavegador },
+    // Proyecto final · Equipo Firma: la ruta crítica de transferencias con firma por coordenadas, por la PANTALLA.
+    // El mismo .feature (especificaciones/firma-web-ruta-critica.feature) corre por API en el proyecto gherkin y en el taller.
+    { name: 'firma-web', testDir: 'tests/firma-web', use: conNavegador },
     // S5 · Retos de patrones: fábrica de datos y una tarea de Screenplay. Sin navegador ni servidor.
     { name: 'retos-s05', testDir: 'tests/retos-s05' },
     // S6 · Reto 1, ambientes: pruebas de unidad de la configuración. Sin navegador ni servidor.

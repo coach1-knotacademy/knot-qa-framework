@@ -17,6 +17,7 @@ import { PaginaOtp } from '../paginas/PaginaOtp';
 import { PaginaRecargas } from '../paginas/PaginaRecargas';
 import { PaginaRecargasHeredada } from '../paginas/heredadas/PaginaRecargasHeredada';
 import { PaginaTransferir } from '../paginas/PaginaTransferir';
+import { PaginaPruebas } from '../paginas/PaginaPruebas';
 
 interface Piezas {
   cliente: ClienteBanco;
@@ -30,6 +31,8 @@ interface Piezas {
   paginaRecargasHeredada: PaginaRecargasHeredada;
   /** El buzón se abre en su propia pestaña, como en la vida real. */
   paginaBuzon: PaginaBuzon;
+  /** Proyecto final · Herramientas de pruebas (firma con tarjeta de coordenadas, reloj). */
+  paginaPruebas: PaginaPruebas;
   /** Todas las pantallas del ingreso juntas, para flujos/sesion.ts */
   paginas: PaginasDeIngreso;
 }
@@ -60,6 +63,9 @@ export const test = base.extend<Piezas>({
     const pestana = await context.newPage();
     await usar(new PaginaBuzon(pestana));
     await pestana.close();
+  },
+  paginaPruebas: async ({ page }, usar) => {
+    await usar(new PaginaPruebas(page));
   },
   paginas: async ({ paginaLogin, paginaOtp, paginaBuzon, paginaInicio }, usar) => {
     await usar({ login: paginaLogin, otp: paginaOtp, buzon: paginaBuzon, inicio: paginaInicio });

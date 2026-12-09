@@ -17,6 +17,7 @@
     "retos:s05": "playwright test --project=retos-s05 --pass-with-no-tests",
     "retos:s06": "playwright test --project=retos-s06 --project=retos-s06-ui --pass-with-no-tests",
     "recargas": "playwright test --project=recargas",
+    "firma-web": "playwright test --project=firma-web",
     "parabank": "playwright test --project=parabank --workers=1",
     "parabank:ver": "playwright test --project=parabank --workers=1 --headed",
     "toolshop": "playwright test --project=toolshop",

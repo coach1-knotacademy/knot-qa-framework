@@ -11,6 +11,12 @@
 <div id="error" class="error" role="alert" hidden></div>
 <div id="exito" class="exito" role="status" hidden></div>
 <p class="ayuda">Al pasar los días se aplican los pagos programados que vencen: míralos en «Programados» y en «Mis cuentas».</p>
+<h2>Firma con tarjeta de coordenadas</h2>
+<p class="ayuda">Desde que la actives, en esta sesión toda transferencia de más de $200.000 pide el valor de una coordenada de tu tarjeta. La tarjeta de abajo es la de práctica: el «archivo» del tester, como el buzón de SMS.</p>
+<button class="principal" id="activar-firma" type="button">Activar la firma con tarjeta</button>
+<div id="estado-firma" class="exito" role="status" hidden></div>
+<button class="principal" id="ver-tarjeta" type="button">Ver mi tarjeta de coordenadas</button>
+<table id="tarjeta" hidden><thead><tr><th></th></tr></thead><tbody></tbody></table>
 </main>
 <script>
 exigirSesion();
@@ -28,5 +34,23 @@ async function mover(cambio) {
 document.getElementById('pasar-1').onclick = () => mover({ minutos: 1440 });
 document.getElementById('pasar-7').onclick = () => mover({ minutos: 7 * 1440 });
 document.getElementById('poner-hora').onclick = () => mover({ hora: document.getElementById('hora').value.trim() });
+document.getElementById('activar-firma').onclick = async () => {
+  pintarError('');
+  const { estado, datos } = await api('/api/pruebas/firma', { method: 'POST', body: '{}' });
+  if (estado !== 200) return pintarError(datos.error);
+  const c = document.getElementById('estado-firma');
+  c.textContent = 'Firma con tarjeta activa: las transferencias desde ' + pesos(datos.pideFirmaDesde) + ' piden una coordenada';
+  c.hidden = false;
+};
+// La tarjeta: columnas A a H, filas 1 a 8. Cada valor tiene id «coord-<coordenada>» (por ejemplo coord-C5).
+document.getElementById('ver-tarjeta').onclick = async () => {
+  const { datos } = await api('/api/pruebas/tarjeta');
+  const columnas = 'ABCDEFGH'.split('');
+  const t = document.getElementById('tarjeta');
+  t.querySelector('thead tr').innerHTML = '<th></th>' + columnas.map((c) => '<th>' + c + '</th>').join('');
+  t.querySelector('tbody').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map((f) => '<tr><th>' + f + '</th>'
+    + columnas.map((c) => '<td><span id="coord-' + c + f + '">' + datos[c + f] + '</span></td>').join('') + '</tr>').join('');
+  t.hidden = false;
+};
 pintar();
 </script></body></html>
