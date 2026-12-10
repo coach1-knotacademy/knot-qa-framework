@@ -48,8 +48,8 @@ EQUIPOS = [
     {'id': 'equipo-4', 'nombre': 'Equipo 4 · Transferencias (Sala 2)', 'sistema': 'banco-demo', 'rango': [821, 839], 'archivo': 'especificaciones/equipo-4.feature'},
     {'id': 'equipo-5', 'nombre': 'Equipo 5 · Ingreso (Sala 3)', 'sistema': 'banco-demo', 'rango': [841, 859], 'archivo': 'especificaciones/equipo-5.feature'},
     {'id': 'equipo-6', 'nombre': 'Equipo 6 · Firma con tarjeta (Sala 4)', 'sistema': 'banco-demo', 'rango': [861, 879], 'archivo': 'especificaciones/equipo-6.feature'},
-    # El equipo 7 (9 dic): los CP del curso del Banco Demo (CP-101 a CP-107) pasados a Gherkin, más los suyos. 881–899 ya es del kit móvil.
-    {'id': 'equipo-7', 'nombre': 'Equipo 7 · Banco Demo (CP del curso)', 'sistema': 'banco-demo', 'rango': [701, 749], 'archivo': 'especificaciones/equipo-7.feature'},
+    # El equipo 7 (9 dic): los CP del curso del Banco Demo (CP-101 a CP-107) pasados a Gherkin, más los suyos. 701–724 ya son del gemelo del core y 881–899 del kit móvil.
+    {'id': 'equipo-7', 'nombre': 'Equipo 7 · Banco Demo (CP del curso)', 'sistema': 'banco-demo', 'rango': [651, 699], 'archivo': 'especificaciones/equipo-7.feature'},
     # La demo del instructor en clase: como el Invitado, pero con servidor (pistas y laboratorio de IA) y sin tocar la rama de un equipo.
     {'id': 'demo', 'nombre': 'Demo del instructor (con IA)', 'sistema': 'banco-demo', 'rango': [950, 999], 'archivo': 'especificaciones/demo-instructor.feature'},
     {'id': 'invitado', 'nombre': 'Invitado (demo, sin clave)', 'sistema': 'banco-demo', 'rango': [950, 999], 'archivo': 'especificaciones/demo.feature', 'sin_clave': True},
@@ -205,7 +205,7 @@ Característica: Recargas a celular (demo del taller)
 SEMILLAS['demo'] = SEMILLAS['invitado']
 SEMILLAS['equipo-7'] = [{
     'autor': 'Instructor', 'fecha': '2026-12-09T20:00:00-05:00',
-    'mensaje': 'v1 · el CP-101 del curso con el ID del equipo (CP-701): peguen aquí los suyos',
+    'mensaje': 'v1 · el CP-101 del curso con el ID del equipo (CP-651): peguen aquí los suyos',
     'texto': leer('laboratorio/generar/s10_equipo7.feature'),
 }]
 for _id, _sala in [('equipo-3', 'sala1-recargas'), ('equipo-4', 'sala2-transferencias'), ('equipo-5', 'sala3-ingreso'), ('equipo-6', 'sala4-firma')]:
