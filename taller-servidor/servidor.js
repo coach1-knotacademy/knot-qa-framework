@@ -25,7 +25,7 @@ const EQUIPOS = require('./equipos.json');
 const PREFIJO_RUTA = '/taller/api';
 const MAX_CUERPO = 900 * 1024;
 const HORAS_TOKEN = 10;
-// La clave se compara sin espacios y en minúscula (la del equipo 7 se dictó en voz alta: «equipo 7»).
+// La clave se compara sin espacios y en minúscula: una clave dictada en voz alta entra como se escriba.
 const normalizarClave = (c) => String(c || '').replace(/\s+/g, '').toLowerCase();
 
 // ───────────── Los catálogos (para que la IA proponga pasos que existen) ─────────────

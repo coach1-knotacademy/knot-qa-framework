@@ -76,7 +76,7 @@ PRIVADO.write_text(json.dumps(privado, ensure_ascii=False, indent=2), encoding='
 
 sal = privado['sal']
 sha = lambda t: hashlib.sha256(t.encode('utf-8')).hexdigest()
-# La clave se compara sin espacios y en minúscula (igual que en la página y en el servidor): «Equipo 7» = «equipo7».
+# La clave se compara sin espacios y en minúscula (igual que en la página y en el servidor): una clave dictada en voz alta entra con o sin espacios.
 normalizar_clave = lambda c: re.sub(r'\s+', '', str(c or '')).lower()
 equipos_pub = []
 for e in EQUIPOS:
