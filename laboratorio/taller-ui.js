@@ -148,7 +148,7 @@
     const e = DATOS.equipos.find((x) => x.id === id);
     if (!e) return 'Elige tu equipo';
     if (e.hash) {
-      const h = await G.sha256(DATOS.sal + e.id + ':' + String(clave || '').trim());
+      const h = await G.sha256(DATOS.sal + e.id + ':' + String(clave || '').replace(/\s+/g, '').toLowerCase()); // «Equipo 7» = «equipo7»
       if (h !== e.hash) return 'Esa no es la clave del equipo. La da el instructor';
     }
     nube = null;

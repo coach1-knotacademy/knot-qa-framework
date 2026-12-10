@@ -48,6 +48,8 @@ EQUIPOS = [
     {'id': 'equipo-4', 'nombre': 'Equipo 4 · Transferencias (Sala 2)', 'sistema': 'banco-demo', 'rango': [821, 839], 'archivo': 'especificaciones/equipo-4.feature'},
     {'id': 'equipo-5', 'nombre': 'Equipo 5 · Ingreso (Sala 3)', 'sistema': 'banco-demo', 'rango': [841, 859], 'archivo': 'especificaciones/equipo-5.feature'},
     {'id': 'equipo-6', 'nombre': 'Equipo 6 · Firma con tarjeta (Sala 4)', 'sistema': 'banco-demo', 'rango': [861, 879], 'archivo': 'especificaciones/equipo-6.feature'},
+    # El equipo 7 (9 dic): los CP del curso del Banco Demo (CP-101 a CP-107) pasados a Gherkin, más los suyos. 881–899 ya es del kit móvil.
+    {'id': 'equipo-7', 'nombre': 'Equipo 7 · Banco Demo (CP del curso)', 'sistema': 'banco-demo', 'rango': [701, 749], 'archivo': 'especificaciones/equipo-7.feature'},
     # La demo del instructor en clase: como el Invitado, pero con servidor (pistas y laboratorio de IA) y sin tocar la rama de un equipo.
     {'id': 'demo', 'nombre': 'Demo del instructor (con IA)', 'sistema': 'banco-demo', 'rango': [950, 999], 'archivo': 'especificaciones/demo-instructor.feature'},
     {'id': 'invitado', 'nombre': 'Invitado (demo, sin clave)', 'sistema': 'banco-demo', 'rango': [950, 999], 'archivo': 'especificaciones/demo.feature', 'sin_clave': True},
@@ -74,10 +76,12 @@ PRIVADO.write_text(json.dumps(privado, ensure_ascii=False, indent=2), encoding='
 
 sal = privado['sal']
 sha = lambda t: hashlib.sha256(t.encode('utf-8')).hexdigest()
+# La clave se compara sin espacios y en minúscula (igual que en la página y en el servidor): «Equipo 7» = «equipo7».
+normalizar_clave = lambda c: re.sub(r'\s+', '', str(c or '')).lower()
 equipos_pub = []
 for e in EQUIPOS:
     pub = {k: e[k] for k in ('id', 'nombre', 'sistema', 'rango', 'archivo')}
-    pub['hash'] = None if e.get('sin_clave') else sha(sal + e['id'] + ':' + privado['claves'][e['id']])
+    pub['hash'] = None if e.get('sin_clave') else sha(sal + e['id'] + ':' + normalizar_clave(privado['claves'][e['id']]))
     equipos_pub.append(pub)
 vetados = {'sal': sal, 'hashes': sorted(sha(sal + v) for v in privado['vetados'])}
 
@@ -199,6 +203,11 @@ Característica: Recargas a celular (demo del taller)
 # con los CP de la S9 (140 a 171). En el taller cada equipo tiene su rango: el primer pipeline sale ROJO en lint
 # a propósito. Es la lección del 10: «su primer rojo es de script; el ID es el puente con la trazabilidad».
 SEMILLAS['demo'] = SEMILLAS['invitado']
+SEMILLAS['equipo-7'] = [{
+    'autor': 'Instructor', 'fecha': '2026-12-09T20:00:00-05:00',
+    'mensaje': 'v1 · el CP-101 del curso con el ID del equipo (CP-701): peguen aquí los suyos',
+    'texto': leer('laboratorio/generar/s10_equipo7.feature'),
+}]
 for _id, _sala in [('equipo-3', 'sala1-recargas'), ('equipo-4', 'sala2-transferencias'), ('equipo-5', 'sala3-ingreso'), ('equipo-6', 'sala4-firma')]:
     SEMILLAS[_id] = [{
         'autor': 'Instructor', 'fecha': '2026-12-03T20:00:00-05:00',

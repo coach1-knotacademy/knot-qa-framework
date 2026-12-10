@@ -52,6 +52,9 @@ test('salud, CORS para Pages y entrar con la clave del equipo', async () => {
   expect((await api('OPTIONS', '/repo')).estado).toBe(204);
   expect((await api('POST', '/entrar', { equipo: 'toolshop', clave: 'mal' })).estado).toBe(401);
   const ok = await api('POST', '/entrar', { equipo: 'toolshop', clave: 'pinzas-1' });
+  // La clave dictada en voz alta entra con espacios o mayúsculas; otra palabra no.
+  expect((await api('POST', '/entrar', { equipo: 'toolshop', clave: ' Pinzas -1 ' })).estado).toBe(200);
+  expect((await api('POST', '/entrar', { equipo: 'toolshop', clave: 'pinzas-2' })).estado).toBe(401);
   expect(ok.estado).toBe(200);
   expect(ok.datos.rol).toBe('equipo');
   expect((await api('GET', '/repo', undefined, ok.datos.token + 'x')).estado).toBe(401);

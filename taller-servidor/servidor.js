@@ -25,6 +25,8 @@ const EQUIPOS = require('./equipos.json');
 const PREFIJO_RUTA = '/taller/api';
 const MAX_CUERPO = 900 * 1024;
 const HORAS_TOKEN = 10;
+// La clave se compara sin espacios y en minúscula (la del equipo 7 se dictó en voz alta: «equipo 7»).
+const normalizarClave = (c) => String(c || '').replace(/\s+/g, '').toLowerCase();
 
 // ───────────── Los catálogos (para que la IA proponga pasos que existen) ─────────────
 function catalogoDe(sistema) {
@@ -164,7 +166,7 @@ function crearManejadorTaller({ store, env, Anthropic, ahora = () => Date.now() 
       const equipo = String(cuerpo.equipo || '');
       const clave = String(cuerpo.clave || '').trim();
       const esperada = CLAVES[equipo];
-      if (!esperada || !igual(clave, String(esperada))) { await espera(400); return [401, { error: 'Esa no es la clave del equipo. La da el instructor' }]; }
+      if (!esperada || !igual(normalizarClave(clave), normalizarClave(esperada))) { await espera(400); return [401, { error: 'Esa no es la clave del equipo. La da el instructor' }]; }
       const rol = equipo === 'instructor' ? 'instructor' : 'equipo';
       return [200, { token: emitir(equipo, rol), equipo, rol }];
     }

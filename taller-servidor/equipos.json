@@ -70,6 +70,16 @@
     "archivo": "especificaciones/equipo-6.feature"
   },
   {
+    "id": "equipo-7",
+    "nombre": "Equipo 7 · Banco Demo (CP del curso)",
+    "sistema": "banco-demo",
+    "rango": [
+      701,
+      749
+    ],
+    "archivo": "especificaciones/equipo-7.feature"
+  },
+  {
     "id": "demo",
     "nombre": "Demo del instructor (con IA)",
     "sistema": "banco-demo",
