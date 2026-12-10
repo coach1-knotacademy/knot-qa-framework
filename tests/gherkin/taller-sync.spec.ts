@@ -63,6 +63,8 @@ test('conserva un commit rechazado y el reporte local, incluso al recargar y rei
   await page.locator('#mensaje').fill('CP-903: probar solicitud de asesor');
   await page.getByRole('button', { name: 'Commit y push', exact: true }).click();
   await expect(page.locator('#detalle-run')).toContainText('en verde', { timeout: 15_000 });
+  // «en verde» sale en la etapa Ejecución; la corrida se guarda en el navegador al cerrar la etapa Reporte.
+  await expect(page.locator('#detalle-run')).toContainText('Reporte armado', { timeout: 15_000 });
   await page.getByRole('tab', { name: 'Código', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Pendiente de subir');
   await page.reload();

@@ -6,6 +6,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "apk": "node scripts/preparar-web.cjs && npx cap sync android && node scripts/compilar-apk.cjs",
+    "app:descargar": "node scripts/descargar-apk.cjs",
     "instalar": "adb install -r apps/banco-demo.apk",
     "appium": "appium --address 127.0.0.1 --port 4723",
     "doctor": "appium driver doctor uiautomator2",

@@ -49,7 +49,8 @@ export function verificarApp(): void {
   if (!fs.existsSync(entorno.rutaApp)) {
     throw new Error(
       `No encuentro la app en ${entorno.rutaApp}.\n` +
-      '  Compílala con:  npm.cmd run apk   (macOS: npm run apk), o pon aquí el APK que te compartió el instructor.\n' +
+      '  Descárgala con:  npm.cmd run app:descargar   (macOS: npm run app:descargar). Trae el APK del release del curso.\n' +
+      '  O compílala con:  npm.cmd run apk, o pon aquí el APK que te compartió el instructor.\n' +
       '  O cambia la ruta con la variable RUTA_APP (ver .env.ejemplo).',
     );
   }
@@ -68,6 +69,9 @@ export function capacidades(): WebdriverIO.Capabilities {
     // y la prueba corre contra la pantalla de ayer sin avisar.
     'appium:enforceAppInstall': true,
     'appium:appWaitActivity': '*',
+    // Siempre en vertical: en un celular real con la rotación automática activa, la app puede girar a horizontal,
+    // el teclado tapa el formulario y un campo «desaparece» del árbol (pasó en un Redmi con Android 11).
+    'appium:orientation': 'PORTRAIT',
     'appium:autoGrantPermissions': true,
     'appium:newCommandTimeout': 300,
     'appium:uiautomator2ServerLaunchTimeout': entorno.tiempoArranque,

@@ -66,13 +66,14 @@ En PowerShell corporativo usa **`npm.cmd`** y **`npx.cmd`**.
 ```powershell
 cd movil-banco
 npm.cmd install          # una vez
-# El APK: o lo compilas (npm.cmd run apk, ver abajo) o pones en apps\ el banco-demo.apk que te compartió el instructor
+npm.cmd run app:descargar   # una vez: trae el APK del release del curso a apps\ y comprueba su huella
 # Abre el emulador: Android Studio → Device Manager → ▶   (adb devices debe mostrar emulator-5554  device)
 npm.cmd run appium       # terminal 1: el servidor (se deja abierta)
 npm.cmd run humo         # terminal 2: la prueba de humo → 1 passing
 npm.cmd test             # terminal 2: todo → 6 passing (humo + CP-881 a CP-885), unos 3 minutos
 ```
 
+- **El APK:** está publicado en el [release movil-banco-v1.0.0](https://github.com/coach1-knotacademy/knot-qa-framework/releases/tag/movil-banco-v1.0.0). Si la red bloquea la descarga del script, bájalo a mano desde esa página y ponlo en `apps\banco-demo.apk`. También puedes compilarlo (ver abajo).
 - Un solo caso: `npm.cmd test -- --mochaOpts.grep "CP-883"`
 - ¿Compila? (sin celular): `npm.cmd run tipos`
 - Demo más lenta para presentar: `$env:PASO_LENTO = '1200'; npm.cmd test`
@@ -81,6 +82,15 @@ npm.cmd test             # terminal 2: todo → 6 passing (humo + CP-881 a CP-88
 ### macOS
 
 Lo mismo, con `npm` en vez de `npm.cmd`. Para el emulador: `emulator -avd Medium_Phone &`.
+
+### En un celular Android real (opcional)
+
+1. En el celular: **Opciones de desarrollador → Depuración USB**. En Xiaomi también **Instalar vía USB** y **Depuración USB (ajustes de seguridad)**, y acepta el aviso en la pantalla la primera vez.
+2. Conéctalo y mira su nombre con `adb devices` (por ejemplo `86cd4cf5  device`).
+3. Copia `.env.ejemplo` como `.env` y pon `DISPOSITIVO=` con ese nombre. El `.env` no se sube.
+4. Deja el celular desbloqueado durante la corrida. La app corre siempre en vertical (`appium:orientation`).
+
+Verificado el 9 dic de 2026 en un Redmi Note 9S con Android 11: 6 passing con el APK del release.
 
 ### Compilar el APK (`npm run apk`)
 
