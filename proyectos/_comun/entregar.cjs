@@ -57,12 +57,20 @@ const feature = path.join(DIR, P.feature);
 const casos = casosDe(feature);
 let lineas = 0;
 let cubiertas = 0;
+let noAlcanzadas = 0;
 const sinPrueba = [];
+const usadas = new Set();
 for (const c of casos) {
-  const p = pruebas.find((x) => x.titulo.includes(c.titulo));
+  // En orden y sin repetir: dos filas pueden tener el mismo título (el mismo dato en dos bloques de Ejemplos).
+  const p = pruebas.find((x) => !usadas.has(x) && x.titulo.includes(c.titulo) && (!c.fila || x.titulo.includes(`fila ${c.fila} `)));
+  if (p) usadas.add(p);
   if (!p) { sinPrueba.push(c.titulo); lineas += c.pasos.length; continue; }
   p.caso = c;
-  for (const linea of c.pasos) { lineas++; if (p.pasos.some((s) => s.titulo === linea)) cubiertas++; }
+  // Una línea que no corrió porque el caso se detuvo antes (un rojo en un paso anterior) no es una línea sin paso:
+  // se cuenta aparte como «no alcanzada».
+  const corrio = c.pasos.map((linea) => p.pasos.some((s) => s.titulo === linea));
+  const ultima = corrio.lastIndexOf(true);
+  c.pasos.forEach((linea, i) => { lineas++; if (corrio[i]) cubiertas++; else if (p.estado !== 'cumple' && i > ultima) noAlcanzadas++; });
 }
 const traza = Math.round((cubiertas / Math.max(lineas, 1)) * 100);
 
@@ -83,7 +91,7 @@ const LOGO = (() => {
 const conclusion = (() => {
   const partes = [`${n('cumple')} de ${total} casos cumplen la regla del negocio.`];
   if (n('no-cumple')) partes.push(`${n('no-cumple')} no la cumple${n('no-cumple') > 1 ? 'n' : ''}: es un defecto para corregir antes de salir.`);
-  if (n('pregunta')) partes.push(`${n('pregunta')} queda${n('pregunta') > 1 ? 'n' : ''} como pregunta para negocio: el resultado esperado no se puede calcular con los datos del caso.`);
+  if (n('pregunta')) partes.push(`${n('pregunta')} queda${n('pregunta') > 1 ? 'n' : ''} como pregunta para negocio: ${P.motivo_pregunta || 'el resultado esperado no se puede calcular con los datos del caso'}.`);
   return partes.join(' ');
 })();
 const chip = (e) => `<span class="chip ${e}">${ETIQUETA[e]}</span>`;
@@ -168,7 +176,7 @@ ${P.cambios.map((c) => `<tr><td class="id">${esc(c.cp)}</td><td>${esc(c.cambio)}
 <ol>${P.siguientes.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
 
 <h2>Anexo técnico</h2>
-<p class="tecnico">Playwright con TypeScript y las capas del curso: configuración, datos (fábricas), páginas (Page Object), flujos, soporte (fixtures) y pruebas. Cada línea del Gherkin es un paso de la prueba con el mismo texto. <b>Trazabilidad: ${cubiertas} de ${lineas} líneas del Gherkin (${traza}%) tienen su paso ejecutado</b>${sinPrueba.length ? `; sin prueba: ${esc(sinPrueba.join(' · '))}` : ''}. Duración total: ${Math.round(pruebas.reduce((s, p) => s + p.segundos, 0))} s.</p>
+<p class="tecnico">Playwright con TypeScript y las capas del curso: configuración, datos (fábricas), páginas (Page Object), flujos, soporte (fixtures) y pruebas. Cada línea del Gherkin es un paso de la prueba con el mismo texto. <b>Trazabilidad: ${cubiertas} de ${lineas} líneas del Gherkin (${traza}%) tienen su paso ejecutado</b>${noAlcanzadas ? `; ${noAlcanzadas === 1 ? 'la otra no se alcanzó' : `las otras ${noAlcanzadas} no se alcanzaron`}: su caso se detuvo antes, en un paso anterior` : ''}${sinPrueba.length ? `; sin prueba: ${esc(sinPrueba.join(' · '))}` : ''}. Duración total: ${Math.round(pruebas.reduce((s, p) => s + p.segundos, 0))} s.</p>
 <pre>${esc(fs.readFileSync(feature, 'utf8'))}</pre>
 </div></body></html>`;
 fs.writeFileSync(path.join(SALIDA, 'reporte-negocio.html'), html);
@@ -216,6 +224,6 @@ if (P.recibido) fs.copyFileSync(path.join(DIR, P.recibido), path.join(SALIDA, pa
 })().catch((e) => { console.error(e); process.exit(1); });
 
 function fin() {
-  console.log(`\n${conclusion}\nTrazabilidad: ${cubiertas}/${lineas} líneas del Gherkin (${traza}%)${sinPrueba.length ? ' · sin prueba: ' + sinPrueba.join(' · ') : ''}`);
+  console.log(`\n${conclusion}\nTrazabilidad: ${cubiertas}/${lineas} líneas del Gherkin (${traza}%)${noAlcanzadas ? ` · ${noAlcanzadas} no alcanzada(s): el caso se detuvo antes` : ''}${sinPrueba.length ? ' · sin prueba: ' + sinPrueba.join(' · ') : ''}`);
   console.log(`Entrega: ${path.relative(process.cwd(), SALIDA)}/ (reporte-negocio.html, reporte-negocio.pdf, video-pruebas.mp4, capturas/, .feature)`);
 }

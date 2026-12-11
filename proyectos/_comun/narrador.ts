@@ -1,4 +1,4 @@
-import { test, type Page } from '@playwright/test';
+import { test, type Locator, type Page } from '@playwright/test';
 
 /**
  * El narrador del video (sirve para cualquier proyecto): pone en la pantalla el título del caso y la línea del Gherkin
@@ -39,6 +39,17 @@ export class Narrador {
   async titulo(id: string, titulo: string): Promise<void> {
     await this.poner({ tipo: 'titulo', texto: titulo, sub: id });
     await this.page.waitForTimeout(1800);
+  }
+
+  /** Señala en el video el dato que se va a comprobar (un contorno verde). Solo muestra: la comprobación la hace el expect. */
+  async resaltar(objetivo: Locator): Promise<void> {
+    await objetivo.first().evaluate((el) => {
+      document.querySelectorAll('.__resaltado').forEach((x) => { x.classList.remove('__resaltado'); (x as HTMLElement).style.outline = ''; });
+      el.scrollIntoView({ block: 'center' }); // que se vea, lejos de la barra del paso
+      el.classList.add('__resaltado');
+      (el as HTMLElement).style.outline = '4px solid #8be000';
+      (el as HTMLElement).style.outlineOffset = '3px';
+    }, undefined, { timeout: 2_000 }).catch(() => undefined);
   }
 
   /** Una línea del Gherkin: se muestra, se ejecuta como test.step y, si es un Entonces o su Y, se deja ver el resultado. */

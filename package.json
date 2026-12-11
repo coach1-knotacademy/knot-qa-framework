@@ -20,6 +20,8 @@
     "firma-web": "playwright test --project=firma-web",
     "proyecto:fondos": "node proyectos/_comun/correr.cjs proyectos/fondos-inversion",
     "proyecto:fondos:ver": "playwright test -c proyectos/fondos-inversion --headed",
+    "proyecto:core": "node proyectos/_comun/correr.cjs proyectos/core-bancario",
+    "proyecto:core:ver": "playwright test -c proyectos/core-bancario --headed",
     "parabank": "playwright test --project=parabank --workers=1",
     "parabank:ver": "playwright test --project=parabank --workers=1 --headed",
     "toolshop": "playwright test --project=toolshop",

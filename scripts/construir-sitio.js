@@ -56,6 +56,11 @@ if (fs.existsSync(path.join('voz', 'audios'))) fs.cpSync(path.join('voz', 'audio
 if (fs.existsSync(path.join('movil', 'evidencias', 'demo'))) fs.cpSync(path.join('movil', 'evidencias', 'demo'), path.join(SALIDA, 'movil', 'evidencias', 'demo'), { recursive: true });
 // Proyectos de los equipos: la app de práctica de cada uno (los resultados y la entrega no se publican).
 if (fs.existsSync(path.join('proyectos', 'fondos-inversion', 'app'))) fs.cpSync(path.join('proyectos', 'fondos-inversion', 'app'), path.join(SALIDA, 'proyectos', 'fondos'), { recursive: true });
+// El proyecto Core: su pantalla y, junto a ella, el core de práctica del taller (una sola fuente: laboratorio/gemelo-core.js).
+if (fs.existsSync(path.join('proyectos', 'core-bancario', 'app'))) {
+  fs.cpSync(path.join('proyectos', 'core-bancario', 'app'), path.join(SALIDA, 'proyectos', 'core'), { recursive: true });
+  fs.copyFileSync(path.join('laboratorio', 'gemelo-core.js'), path.join(SALIDA, 'proyectos', 'core', 'gemelo-core.js'));
+}
 // Las presentaciones de cada sesión en PDF, sin las notas del instructor (las enlaza la guía de estudio).
 if (fs.existsSync('presentaciones')) fs.cpSync('presentaciones', path.join(SALIDA, 'presentaciones'), { recursive: true });
 // S6 · Dos "ambientes" de práctica (QA y UAT) como archivos fijos: el mismo pedido de Postman, datos distintos.

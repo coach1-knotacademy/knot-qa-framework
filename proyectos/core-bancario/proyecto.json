@@ -1,0 +1,44 @@
+{
+  "nombre": "Autenticación, consulta de saldo y notas crédito/débito en el core",
+  "equipo": "Equipo Core bancario",
+  "sistema": "Core de depósitos de práctica (el mismo del taller), con una pantalla de operadora encima",
+  "objetivo": "Comprobar con los casos del equipo que el ingreso con filial, oficina y rol, la consulta de saldo y las notas crédito y débito se comportan como las escribió el negocio, y dejar a la vista qué datos del caso no coinciden con el ambiente de pruebas.",
+  "feature": "especificaciones/core-bancario.feature",
+  "recibido": "especificaciones/recibido-v1.feature",
+  "motivo_pregunta": "sus datos no coinciden con el ambiente de pruebas (saldos y nombres de causas)",
+  "advertencia": "Las pruebas corren contra un core de PRÁCTICA, con cuentas y saldos inventados, no contra el core real del banco. Un caso que pasa demuestra que la especificación es ejecutable y que el flujo funciona en el ambiente de pruebas; no certifica el core real. Lo que sí se lleva al core real: los casos, la automatización por capas y las preguntas sobre los datos.",
+  "reglas": [
+    { "regla": "Se ingresa con usuario, clave, filial, oficina y rol; la sesión muestra el perfil activo", "origen": "CP-751" },
+    { "regla": "La consulta muestra tipo, moneda, estado y saldo disponible de la cuenta", "origen": "CP-752" },
+    { "regla": "Una nota crédito suma el monto al saldo disponible", "origen": "CP-753 (crédito)" },
+    { "regla": "Una nota débito resta el monto del saldo disponible", "origen": "CP-753 (débito)" },
+    { "regla": "La causa se elige de la lista del core, con su código y su nombre", "origen": "Core de práctica (ver P2)" },
+    { "regla": "Las causas 416 y 402 exigen concepto", "origen": "Core de práctica: los casos ya lo traen («PRUEBA»)" }
+  ],
+  "preguntas": [
+    {
+      "id": "P1",
+      "pregunta": "¿De dónde salen los saldos esperados de los casos?",
+      "por_que": "En el CP-752 se espera 1.500,00 en la cuenta 9100000003 y 500.000,00 en la 9100000002; el ambiente de pruebas tiene 8.000,00 y 35.000,00. En el CP-753 se supone un saldo inicial de 50.000,00 en las dos cuentas. Si el saldo esperado no sale de datos de prueba conocidos, el caso falla por el dato y no por el core, y nadie puede saber cuál de los dos está mal.",
+      "supuesto": "Se usaron los saldos que el ambiente sí tiene (bloque «Datos del core de práctica»). En un core real hay dos caminos: un Dado que prepare el saldo antes de consultar, o un juego de datos de prueba acordado con el equipo del ambiente."
+    },
+    {
+      "id": "P2",
+      "pregunta": "¿Cuál es el nombre oficial de las causas 416 y 402?",
+      "por_que": "Los casos dicen «416 - Recibido del exterior» y «402 - Enviado al exterior». El core de práctica las tiene como «416 - Transferencia recibida del exterior» y «402 - Transferencia enviada al exterior», y no acepta un código con otro nombre. En el core real la causa también se elige de una lista: si el nombre del caso no es el de la lista, la prueba se cae antes de registrar la nota.",
+      "supuesto": "Se usaron los nombres del catálogo del core. Recomendación: escribir en el caso el nombre tal como aparece en la lista (o solo el código, si el negocio acepta que el código basta)."
+    }
+  ],
+  "cambios": [
+    { "cp": "Todos", "cambio": "Los pasos se dejaron tal cual: ya estaban escritos desde el negocio (qué hace Marta y qué ve), sin clics ni pantallas." },
+    { "cp": "CP-752", "cambio": "Dos bloques de Ejemplos en el mismo Esquema: «Datos tal como llegaron» (@pregunta-negocio) y «Datos del core de práctica», con los saldos del ambiente." },
+    { "cp": "CP-753", "cambio": "Lo mismo: las filas como llegaron, y otras con el saldo inicial real del ambiente y el nombre de causa del catálogo (1.500.000,00 + 20.000,00 = 1.520.000,00; 35.000,00 − 10.000,00 = 25.000,00)." },
+    { "cp": "CP-753", "cambio": "El «saldo disponible inicial» se comprueba consultando la cuenta antes de la nota, y el nuevo saldo se confirma dos veces: en el comprobante de la nota y en una nueva consulta." }
+  ],
+  "siguientes": [
+    "Resolver P1 y P2 con el negocio y dejar un solo bloque de Ejemplos por Esquema.",
+    "Agregar los casos que cuidan el borde: una nota débito por más del saldo disponible, una por exactamente el saldo disponible, y una causa de crédito usada en una nota débito.",
+    "Agregar un caso con el rol de solo consulta: debe poder consultar pero no registrar notas.",
+    "Llevar la misma automatización al ambiente de calidad del core real cambiando solo la capa de configuración (dirección, usuario y clave desde un secreto)."
+  ]
+}

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Core de depósitos · app de práctica</title>
+<style>
+  :root { --ink:#1d2130; --muted:#5a6072; --bg:#eef0f4; --card:#fff; --brand:#23395d; --brand-2:#5b34c9; --ok:#2f7d32; --bad:#b3261e; --line:#d9dde5; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 "Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--brand); color:#fff; padding:12px 24px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  header b { font-size:18px; letter-spacing:.02em; } header small { opacity:.8; }
+  .ambiente { background:#8be000; color:#1d2130; border-radius:999px; padding:2px 12px; font-weight:700; font-size:13px; text-transform:uppercase; }
+  .sesion { font-size:15px; display:flex; gap:16px; flex-wrap:wrap; align-items:center; }
+  #sesion-datos { display:flex; gap:22px; }
+  .sesion span b { display:block; font-size:11px; opacity:.75; text-transform:uppercase; letter-spacing:.06em; font-weight:600; }
+  nav { background:#fff; border-bottom:1px solid var(--line); padding:0 24px; display:flex; gap:4px; }
+  nav button { background:none; color:var(--brand); border:0; border-bottom:3px solid transparent; border-radius:0; margin:0; padding:12px 14px; font-weight:600; }
+  nav button[aria-current="page"] { border-bottom-color:var(--brand-2); color:var(--brand-2); }
+  main { max-width:920px; margin:20px auto; padding:0 16px 220px; }
+  h1 { font-size:24px; margin:0 0 6px; } h2 { font-size:20px; margin:0 0 12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; margin:0 0 16px; }
+  .rejilla { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:0 20px; }
+  label { display:block; font-weight:600; margin:12px 0 4px; font-size:14px; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); }
+  input, select { font:inherit; padding:9px 12px; border:1px solid #b9c0cc; border-radius:6px; width:100%; }
+  button { font:inherit; font-weight:600; padding:10px 18px; border-radius:6px; border:0; background:var(--brand); color:#fff; cursor:pointer; margin:16px 8px 0 0; }
+  button.sec { background:#fff; color:var(--brand); border:1px solid var(--brand); }
+  .mensaje { margin:16px 0 0; padding:12px 14px; border-radius:6px; background:#fdecea; color:var(--bad); font-weight:600; }
+  .mensaje.ok { background:#e8f5e9; color:var(--ok); }
+  .mensaje:empty { display:none; }
+  table.datos { border-collapse:collapse; width:100%; }
+  table.datos th { text-align:left; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:600; padding:8px 10px; border-bottom:2px solid var(--line); }
+  table.datos td { padding:6px 10px; border-bottom:1px solid var(--line); }
+  table.datos td.num { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  table.datos tr.destacado td { font-size:20px; }
+  .estado { border-radius:999px; padding:2px 10px; font-size:13px; font-weight:700; background:#e8f5e9; color:var(--ok); }
+  .estado.no { background:#fdecea; color:var(--bad); }
+  .aviso { background:#fffccb; border:1px solid #e8dd7a; border-radius:6px; padding:8px 12px; font-size:13px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <span><b>CORE DE DEPÓSITOS</b> <small>· app de práctica del bootcamp</small></span>
+  <span class="sesion">
+    <span class="ambiente" id="ambiente" title="Ambiente">pruebas</span>
+    <span id="sesion-datos" hidden>
+      <span><b>Usuario</b><span id="s-usuario"></span></span>
+      <span><b>Filial · Oficina</b><span id="s-lugar"></span></span>
+      <span><b>Perfil activo</b><span id="s-perfil"></span></span>
+    </span>
+  </span>
+</header>
+<nav id="menu" aria-label="Menú del core" hidden>
+  <button data-ir="consulta">Consulta de cuentas</button>
+  <button data-ir="nota">Nota crédito / débito</button>
+  <button data-ir="salir">Salir</button>
+</nav>
+<main>
+  <p class="aviso">App de práctica: usuarios, oficinas, clientes y cuentas inventados (las cuentas empiezan por 91). Usa el mismo core de práctica del taller.</p>
+
+  <section id="vista-ingreso" class="card">
+    <h1>Ingreso al core</h1>
+    <form id="form-ingreso" autocomplete="off">
+      <div class="rejilla">
+        <div><label for="usuario">Usuario</label><input id="usuario"></div>
+        <div><label for="clave">Clave</label><input id="clave" type="password"></div>
+        <div><label for="filial">Filial</label><select id="filial"></select></div>
+        <div><label for="oficina">Oficina</label><select id="oficina"></select></div>
+        <div><label for="rol">Rol</label><select id="rol"></select></div>
+      </div>
+      <button type="submit">Ingresar</button>
+    </form>
+    <p class="mensaje" id="mensaje-ingreso" role="alert"></p>
+  </section>
+
+  <section id="vista-consulta" class="card" hidden>
+    <h2>Consulta de cuentas</h2>
+    <form id="form-consulta" autocomplete="off">
+      <div class="rejilla"><div><label for="numero-consulta">Número de cuenta</label><input id="numero-consulta" inputmode="numeric"></div></div>
+      <button type="submit">Buscar</button>
+    </form>
+    <p class="mensaje" id="mensaje-consulta" role="alert"></p>
+    <table class="datos" id="detalle-cuenta" aria-label="Detalle de la cuenta" hidden>
+      <tr><th>Dato</th><th></th></tr>
+      <tr><td>Número</td><td class="num" id="c-numero"></td></tr>
+      <tr><td>Tipo de cuenta</td><td class="num" id="c-tipo"></td></tr>
+      <tr><td>Moneda</td><td class="num" id="c-moneda"></td></tr>
+      <tr><td>Estado</td><td class="num"><span class="estado" id="c-estado"></span></td></tr>
+      <tr><td>Titular</td><td class="num" id="c-titular"></td></tr>
+      <tr><td>Saldo contable</td><td class="num" id="c-contable"></td></tr>
+      <tr><td>Retenido</td><td class="num" id="c-retenido"></td></tr>
+      <tr class="destacado"><td>Saldo disponible</td><td class="num" id="c-disponible"></td></tr>
+    </table>
+  </section>
+
+  <section id="vista-nota" class="card" hidden>
+    <h2>Nota crédito / débito</h2>
+    <form id="form-nota" autocomplete="off">
+      <div class="rejilla">
+        <div><label for="numero-nota">Cuenta</label><input id="numero-nota" inputmode="numeric"></div>
+        <div><label for="tipo-nota">Tipo de transacción</label><select id="tipo-nota"><option value="">Seleccione</option><option value="crédito">NOTA DE CREDITO</option><option value="débito">NOTA DE DEBITO</option></select></div>
+        <div><label for="causa">Causa</label><select id="causa"></select></div>
+        <div><label for="monto">Monto</label><input id="monto" inputmode="decimal" placeholder="0.00"></div>
+        <div><label for="concepto">Concepto</label><input id="concepto"></div>
+      </div>
+      <button type="submit">Aceptar</button>
+    </form>
+    <p class="mensaje" id="mensaje-nota" role="alert"></p>
+    <table class="datos" id="resultado-nota" aria-label="Resultado de la nota" hidden>
+      <tr><th>Resultado</th><th></th></tr>
+      <tr><td>Comprobante</td><td class="num" id="n-comprobante"></td></tr>
+      <tr><td>Estado</td><td class="num" id="n-estado"></td></tr>
+      <tr><td>Monto</td><td class="num" id="n-monto"></td></tr>
+      <tr class="destacado"><td>Nuevo saldo disponible</td><td class="num" id="n-disponible"></td></tr>
+    </table>
+  </section>
+</main>
+<script src="gemelo-core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
