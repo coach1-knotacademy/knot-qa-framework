@@ -54,6 +54,8 @@ for (const [origen, destino] of [
 if (fs.existsSync(path.join('voz', 'audios'))) fs.cpSync(path.join('voz', 'audios'), path.join(SALIDA, 'voz', 'audios'), { recursive: true });
 // Kit móvil: la evidencia de la corrida que se publica (capturas y video corto).
 if (fs.existsSync(path.join('movil', 'evidencias', 'demo'))) fs.cpSync(path.join('movil', 'evidencias', 'demo'), path.join(SALIDA, 'movil', 'evidencias', 'demo'), { recursive: true });
+// Proyectos de los equipos: la app de práctica de cada uno (los resultados y la entrega no se publican).
+if (fs.existsSync(path.join('proyectos', 'fondos-inversion', 'app'))) fs.cpSync(path.join('proyectos', 'fondos-inversion', 'app'), path.join(SALIDA, 'proyectos', 'fondos'), { recursive: true });
 // Las presentaciones de cada sesión en PDF, sin las notas del instructor (las enlaza la guía de estudio).
 if (fs.existsSync('presentaciones')) fs.cpSync('presentaciones', path.join(SALIDA, 'presentaciones'), { recursive: true });
 // S6 · Dos "ambientes" de práctica (QA y UAT) como archivos fijos: el mismo pedido de Postman, datos distintos.

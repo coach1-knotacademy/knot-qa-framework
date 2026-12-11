@@ -29,3 +29,7 @@ voz/demo/
 .netlify
 # Taller · la ejecución real de la ToolShop deja aquí sus reportes y descargas (se suben como artifact en CI, no al repo).
 reportes/taller-real/
+
+# Proyectos de los equipos · la corrida y la entrega (video, reporte, capturas) se generan; no se suben.
+proyectos/*/resultados/
+proyectos/*/entrega/

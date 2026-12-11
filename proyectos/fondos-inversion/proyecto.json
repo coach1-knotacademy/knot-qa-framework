@@ -1,0 +1,59 @@
+{
+  "nombre": "Aportes y retiros en fondos de inversión",
+  "equipo": "Equipo Fondos de inversión",
+  "sistema": "App de práctica «Fondos de inversión», construida con las reglas de los casos del equipo",
+  "objetivo": "Comprobar que las reglas de apertura, rendimientos y retiro de los fondos Digital y Crecer se cumplen como las escribió el negocio, y dejar a la vista lo que la especificación todavía no define.",
+  "feature": "especificaciones/fondos.feature",
+  "recibido": "especificaciones/recibido-v1.feature",
+  "advertencia": "La app se construyó con las mismas reglas de los casos. Un caso que pasa demuestra que la especificación se puede ejecutar y es coherente; no certifica el sistema real del cliente. Lo que sí se lleva al sistema real: los casos, la automatización y las preguntas de abajo.",
+  "reglas": [
+    { "regla": "Para abrir un fondo en línea hay que tener uno activo; el primero lo abre un asesor", "origen": "CP-101 y CP-103 (supuesto: ver P1)" },
+    { "regla": "Un cliente en lista restrictiva no inicia sesión", "origen": "CP-102" },
+    { "regla": "Fondo Crecer: importe mínimo de $5.000.000", "origen": "CP-103" },
+    { "regla": "Fondo Digital: 2% mensual compuesto", "origen": "CP-104" },
+    { "regla": "Fondo Crecer: 7% mensual compuesto", "origen": "CP-105 (supuesto: ver P2)" },
+    { "regla": "El saldo se redondea al peso al mostrarlo, no cada mes", "origen": "CP-105 (supuesto: ver P4)" },
+    { "regla": "Retiro: siempre se retiene el 10% del saldo", "origen": "Tabla del CP-106" },
+    { "regla": "Retiro antes de 12 meses: además, 20% del aporte mensual (Digital) o 50% (Crecer)", "origen": "Tabla del CP-106" },
+    { "regla": "Desde 12 meses de permanencia, solo la retención, en cualquier fondo", "origen": "Tabla del CP-106" }
+  ],
+  "preguntas": [
+    {
+      "id": "P1",
+      "pregunta": "¿Abrir un fondo en línea exige tener otro activo?",
+      "por_que": "En el CP-101 el cliente sin fondo recibe «te contactaremos con un asesor» al intentar abrir uno, y en el CP-103 Camila sí llega a elegir fondo e importe. Las dos cosas solo encajan si el primer fondo se abre con un asesor.",
+      "supuesto": "Sí: el primero lo abre un asesor y en línea se abren los siguientes. Por eso en el CP-103 Camila ya tiene un fondo."
+    },
+    {
+      "id": "P2",
+      "pregunta": "¿Qué fondo tiene Roberto, y el 7% es mensual o anual?",
+      "por_que": "El CP-105 no dice el fondo. Un 7% mensual compuesto es más del 125% al año. Si es anual, el saldo esperado cambia por completo.",
+      "supuesto": "Fondo Crecer (su importe supera el mínimo de $5.000.000) con 7% mensual compuesto, como dice el caso."
+    },
+    {
+      "id": "P3",
+      "pregunta": "¿Cómo se calcula el disponible de $4.620.336 del CP-106?",
+      "por_que": "La tabla habla de un «aporte mensual» que el escenario no da. Sin aportes, la regla da $6.563.942 (saldo menos el 10%). Para llegar a $4.620.336 en el fondo Crecer, el aporte mensual tendría que ser $3.887.212.",
+      "supuesto": "Las filas ejecutables del CP-106 usan un aporte mensual de $1.000.000, escrito en el escenario. El caso con el dato original queda abierto hasta tener la fórmula."
+    },
+    {
+      "id": "P4",
+      "pregunta": "¿El saldo se redondea cada mes o solo al final?",
+      "por_que": "Redondeando al peso cada mes, el CP-105 da $7.293.270; redondeando al final da $7.293.269, el valor del caso. Un peso de diferencia por cliente y por mes es lo que encuentra una auditoría.",
+      "supuesto": "Al final (como el caso)."
+    }
+  ],
+  "cambios": [
+    { "cp": "CP-101", "cambio": "«da clic en abrir fondo» pasa a «intenta abrir un fondo»: el qué, sin el clic." },
+    { "cp": "CP-102", "cambio": "Solo redacción." },
+    { "cp": "CP-103", "cambio": "Camila «ya cuenta con un fondo activo» (P1) y se agrega «Y sigue con 1 fondo activo»: la alerta no basta si el fondo igual se abre." },
+    { "cp": "CP-104", "cambio": "El fondo Digital pasa al Dado, y el «2% sobre el importe» se escribe como dato que se ve: un rendimiento de $50.000." },
+    { "cp": "CP-105", "cambio": "Se nombra el fondo (P2) y el rendimiento acumulado se escribe como dato: $2.093.269." },
+    { "cp": "CP-106", "cambio": "La tabla de penalizaciones pasa a filas ejecutables con todos los datos (fondo, meses y aporte mensual). Se suman los bordes de 11 y 12 meses. El caso con el dato original queda aparte, como pregunta para negocio (P3)." }
+  ],
+  "siguientes": [
+    "Resolver P1 a P4 con negocio y ajustar las filas: la automatización ya está, solo cambian datos.",
+    "Agregar los bordes del mínimo del fondo Crecer ($4.999.999 y $5.000.000).",
+    "Apuntar las páginas (src/paginas/) al sistema real cuando haya ambiente: los escenarios y los pasos no cambian."
+  ]
+}
