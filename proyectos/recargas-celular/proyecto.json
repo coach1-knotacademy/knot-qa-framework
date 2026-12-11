@@ -1,0 +1,47 @@
+{
+  "nombre": "Recargas a celular y transferencias",
+  "equipo": "Equipo 7",
+  "sistema": "Banco Demo, el banco de práctica del curso (por su pantalla, con los datos de prueba de Ana)",
+  "objetivo": "Comprobar con los casos que diseñó el equipo que las recargas a celular respetan sus reglas (montos mínimo y máximo, código de seguridad para montos altos, celular válido, límite diario, operador que no responde) y que la transferencia cobra lo que debe, con el comprobante y el saldo correctos en cada caso.",
+  "feature": "especificaciones/recargas-celular.feature",
+  "recibido": "especificaciones/recibido-v1.feature",
+  "advertencia": "Las pruebas corren contra el Banco Demo, un banco de PRÁCTICA del curso: el operador simulado responde según el número (3000000504 es el que no responde) y el código de seguridad llega a un buzón de SMS de pruebas. Un caso que pasa demuestra que la regla se cumple en ese banco; no certifica el sistema de un banco real. Clientes, cuentas y celulares son de prueba.",
+  "reglas": [
+    { "regla": "La recarga va de $1.000 a $100.000 y sale con comprobante y el valor recargado", "origen": "CP-651, CP-652" },
+    { "regla": "Una recarga de más de $50.000 pide un código de seguridad que llega por SMS; con un código equivocado no se hace", "origen": "CP-653, CP-657" },
+    { "regla": "El celular tiene 10 dígitos y empieza por 3", "origen": "CP-654" },
+    { "regla": "Las recargas de un día suman como máximo $200.000", "origen": "CP-655" },
+    { "regla": "Si el operador no responde, la recarga no se hace y el saldo no cambia", "origen": "CP-656" },
+    { "regla": "Una transferencia rechazada no toca el saldo; la aceptada descuenta el monto más el 4x1000 ($4 por cada $1.000)", "origen": "CP-658, CP-659" },
+    { "regla": "El monto mínimo de una transferencia es $1.000: $999 se rechaza y $1.000 se acepta", "origen": "CP-658, CP-659" }
+  ],
+  "hallazgos": [
+    {
+      "id": "H1",
+      "cp": "CP-656 (las 4 filas)",
+      "titulo": "Si el operador no responde, la recarga no se hace pero el dinero sí sale de la cuenta",
+      "que_pasa": "Ana recarga $10.000 a un celular cuyo operador no responde. Ve bien el mensaje «El operador no responde. Intenta más tarde.», pero su saldo de Ahorros queda en $1.490.000 y no en $1.500.000: se descontó una recarga que no se hizo. Pasa igual con Claro, Movistar, Tigo y WOM: el problema no es del operador, es de cómo el banco maneja la falla.",
+      "impacto": "Alto. Es dinero del cliente que sale sin un servicio a cambio y sin comprobante: genera reclamos, devoluciones manuales y pérdida de confianza, y pasa justo cuando el cliente ya tuvo un problema. En el curso es el BUG-04 del Banco Demo."
+    },
+    {
+      "id": "H2",
+      "cp": "CP-658",
+      "titulo": "Una transferencia de exactamente $1.000 se rechaza aunque $1.000 es el mínimo permitido",
+      "que_pasa": "Ana transfiere $1.000 y el banco responde «El monto mínimo es $1.000»: no hay comprobante y el saldo sigue en $1.500.000. El CP-659 confirma la otra mitad de la regla: $999 se rechaza con el mismo mensaje, como debe ser. El banco está tratando el mínimo como si no estuviera incluido.",
+      "impacto": "Medio. El cliente no puede transferir el monto mínimo que el propio banco le anuncia, y el mensaje lo contradice («el mínimo es $1.000» cuando acaba de pedir $1.000). En el curso es el BUG-01 del Banco Demo."
+    }
+  ],
+  "preguntas": [],
+  "cambios": [
+    { "cp": "Todos", "cambio": "Lo recibido ya se podía ejecutar: todas las frases están en el catálogo del taller y cada Entonces tiene un dato exacto. Las frases, los ID y los datos del equipo se quedan como llegaron, salvo lo que sigue." },
+    { "cp": "CP-658", "cambio": "El saldo esperado pasa de $1.498.060 a $1.498.996. Con la regla del banco, transferir $1.000 descuenta $1.000 más $4 de 4x1000: $1.500.000 − $1.004 = $1.498.996. $1.498.060 no sale de ninguna regla del banco." },
+    { "cp": "CP-652, CP-654, CP-655, CP-657, CP-659", "cambio": "Solo tildes en los títulos y en la columna «tecnica» (límite, máximo, partición, válida, inválido, código). No cambia ningún dato." }
+  ],
+  "siguientes": [
+    "Corregir H1 y H2 y volver a correr los mismos casos: la prueba no cambia, cambia el banco.",
+    "Sumar al CP-656 qué ve el cliente después: si la recarga aparece en sus movimientos y si el dinero vuelve (y en cuánto tiempo).",
+    "Llevar el CP-658 a un Esquema con los bordes de la transferencia ($999, $1.000, $1.001 y el máximo de $2.000.000), como ya lo hicieron con las recargas en el CP-652.",
+    "Probar el límite diario en su borde: con $190.000 recargados, $10.000 pasa y $10.001 no.",
+    "Llevar la misma automatización a otro ambiente cambiando solo la configuración: los escenarios y los pasos no cambian."
+  ]
+}

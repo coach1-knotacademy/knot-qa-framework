@@ -24,6 +24,8 @@
     "proyecto:core:ver": "playwright test -c proyectos/core-bancario --headed",
     "proyecto:voz": "node proyectos/_comun/correr.cjs proyectos/voz-cobranza",
     "proyecto:voz:ver": "playwright test -c proyectos/voz-cobranza --headed",
+    "proyecto:recargas": "node proyectos/_comun/correr.cjs proyectos/recargas-celular",
+    "proyecto:recargas:ver": "playwright test -c proyectos/recargas-celular --headed",
     "parabank": "playwright test --project=parabank --workers=1",
     "parabank:ver": "playwright test --project=parabank --workers=1 --headed",
     "toolshop": "playwright test --project=toolshop",

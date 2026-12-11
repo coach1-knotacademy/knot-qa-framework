@@ -7,11 +7,12 @@ Cada carpeta es el proyecto final de un equipo: su Gherkin, sus pruebas con las 
 | `fondos-inversion/` | `npm.cmd run proyecto:fondos` | Aportes y retiros en fondos de inversión (app de práctica) |
 | `core-bancario/` | `npm.cmd run proyecto:core` | Ingreso, consulta de saldo y notas crédito/débito (pantalla sobre el core de práctica del taller) |
 | `voz-cobranza/` | `npm.cmd run proyecto:voz` | Llamadas de cobranza con Lía, el agente de voz de práctica (por su pantalla, en modo guion) |
+| `recargas-celular/` | `npm.cmd run proyecto:recargas` | Recargas a celular y transferencias en el Banco Demo del curso (por su pantalla) |
 
 ## Lo común (`_comun/`)
 
 - `gherkin.cjs`: lee un `.feature` (escenarios, Esquemas y sus filas, también varios bloques de Ejemplos con sus propios tags). Lo usan las pruebas (filas de Ejemplos) y el reporte (trazabilidad).
-- `narrador.ts`: pone en pantalla el título del caso y la línea del Gherkin que corre; cada línea es un `test.step`. `resaltar()` señala en el video el dato que se comprueba.
+- `narrador.ts`: pone en pantalla el título del caso y la línea del Gherkin que corre; cada línea es un `test.step`. `resaltar()` señala en el video el dato que se comprueba. Si el paso cambia de pantalla, la línea vuelve a salir, y sube si taparía el dato.
 - `servir.cjs`: sirve la app de práctica de un proyecto (y, si hace falta, un archivo de otra carpeta, como el core de práctica de `laboratorio/`). También sirve tal cual un sistema que ya existe en el repo (Voz sirve `agente-voz/pages/`).
 - `correr.cjs` y `entregar.cjs`: corren las pruebas y arman `entrega/` (reporte HTML y PDF, video con portada y cierre, `video-capitulos.txt` con el minuto de cada caso, capturas).
 
@@ -33,5 +34,6 @@ En los dos, una fila con `@pregunta-negocio` que no pasa sale en el reporte como
 Y cuando no hay datos que discutir:
 
 - **Voz:** el esperado sale de las reglas del propio agente, así que un rojo es un **hallazgo** (`hallazgos` en `proyecto.json`, con su impacto). Las frases se ejecutan con una biblioteca de pasos (`src/pasos/`): sirve cuando los casos son muchos y distintos entre sí.
+- **Recargas:** lo mismo, sobre el Banco Demo del curso. No trae páginas propias: usa las del framework del curso (`src/` de la raíz). Es el ejemplo de un proyecto que crece sobre el framework en vez de copiarlo.
 
 Los resultados y la entrega no se suben al repo (`.gitignore`): se generan.

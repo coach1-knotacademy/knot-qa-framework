@@ -6,7 +6,14 @@ import { test, type Locator, type Page } from '@playwright/test';
  * reporte para negocio dicen exactamente lo mismo que el .feature.
  */
 export class Narrador {
-  constructor(private readonly page: Page, private readonly pausaResultado = 1200) {}
+  /** La línea del Gherkin en pantalla: si el paso cambia de pantalla (por ejemplo, va a «Mis cuentas» a leer el saldo), vuelve a salir. */
+  private lineaActual?: string;
+
+  constructor(private readonly page: Page, private readonly pausaResultado = 1200) {
+    page.on('load', () => {
+      if (this.lineaActual) this.poner({ tipo: 'paso', texto: this.lineaActual }).catch(() => undefined);
+    });
+  }
 
   private async poner(html: { tipo: 'titulo' | 'paso'; texto: string; sub?: string }): Promise<void> {
     await this.page.evaluate(({ tipo, texto, sub }) => {
@@ -37,6 +44,7 @@ export class Narrador {
 
   /** La tarjeta del caso (1,8 s en el video). */
   async titulo(id: string, titulo: string): Promise<void> {
+    this.lineaActual = undefined;
     await this.poner({ tipo: 'titulo', texto: titulo, sub: id });
     await this.page.waitForTimeout(1800);
   }
@@ -49,12 +57,16 @@ export class Narrador {
       el.classList.add('__resaltado');
       (el as HTMLElement).style.outline = '4px solid #8be000';
       (el as HTMLElement).style.outlineOffset = '3px';
+      // Si el dato queda abajo (una pantalla corta no se puede desplazar), la línea del Gherkin sube para no taparlo.
+      const caja = document.getElementById('__narrador');
+      if (caja && el.getBoundingClientRect().bottom > window.innerHeight - 170) { caja.style.bottom = 'auto'; caja.style.top = '84px'; }
     }, undefined, { timeout: 2_000 }).catch(() => undefined);
   }
 
   /** Una línea del Gherkin: se muestra, se ejecuta como test.step y, si es un Entonces o su Y, se deja ver el resultado. */
   async paso<T>(linea: string, cuerpo: () => Promise<T>): Promise<T> {
     return test.step(linea, async () => {
+      this.lineaActual = linea;
       await this.poner({ tipo: 'paso', texto: linea });
       const r = await cuerpo();
       if (/^(Entonces|Y|Pero)\b/.test(linea)) await this.page.waitForTimeout(this.pausaResultado);
