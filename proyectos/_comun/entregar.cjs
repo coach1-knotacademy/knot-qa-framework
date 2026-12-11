@@ -90,7 +90,7 @@ const LOGO = (() => {
 })();
 const conclusion = (() => {
   const partes = [`${n('cumple')} de ${total} casos cumplen la regla del negocio.`];
-  if (n('no-cumple')) partes.push(`${n('no-cumple')} no la cumple${n('no-cumple') > 1 ? 'n' : ''}: es un defecto para corregir antes de salir.`);
+  if (n('no-cumple')) partes.push(`${n('no-cumple')} no la cumple${n('no-cumple') > 1 ? 'n: son defectos' : ': es un defecto'} para corregir antes de salir${(P.hallazgos || []).length ? ' (ver «Hallazgos»)' : ''}.`);
   if (n('pregunta')) partes.push(`${n('pregunta')} queda${n('pregunta') > 1 ? 'n' : ''} como pregunta para negocio: ${P.motivo_pregunta || 'el resultado esperado no se puede calcular con los datos del caso'}.`);
   return partes.join(' ');
 })();
@@ -132,7 +132,8 @@ td.id { font-family:var(--f-mono); font-weight:700; white-space:nowrap; }
 .eo { display:flex; gap:16px; flex-wrap:wrap; margin-top:6px; font-size:14px; } .eo span { background:#f3f1ea; border-radius:6px; padding:2px 8px; }
 .nota { margin-top:6px; font-size:14px; color:var(--muted); }
 img.mini { width:180px; border:1px solid #ccc; border-radius:6px; display:block; }
-.preg { border-left:6px solid var(--morado); }
+.preg { border-left:6px solid var(--morado); } .hallazgo { border-left:6px solid var(--bad); }
+.hallazgo h3 { margin:0 0 6px; font:800 17px var(--f-body); } .hallazgo p { margin:4px 0; font-size:15px; }
 .preg h3 { margin:0 0 6px; font:800 17px var(--f-body); } .preg p { margin:4px 0; font-size:15px; }
 pre { background:#1d2130; color:#f2f2f2; border-radius:12px; padding:14px 16px; overflow:auto; font:13px/1.5 var(--f-mono); white-space:pre-wrap; }
 .tecnico { font-size:14px; color:var(--muted); }
@@ -164,8 +165,11 @@ ${pruebas.map(filaCaso).join('\n')}
 </tbody></table>
 <p class="tecnico">Cada caso tiene su video (en el video de la entrega, en este orden) y su captura de la pantalla final.</p>
 
-<h2>Preguntas para negocio</h2>
-${P.preguntas.map((q) => `<div class="card preg"><h3>${esc(q.id)} · ${esc(q.pregunta)}</h3><p><b>Por qué importa:</b> ${esc(q.por_que)}</p><p><b>Mientras tanto se supuso:</b> ${esc(q.supuesto)}</p></div>`).join('\n')}
+${(P.hallazgos || []).length ? `<h2>Hallazgos</h2>
+${P.hallazgos.map((h) => `<div class="card hallazgo"><h3>${esc(h.id)} · ${esc(h.titulo)}</h3><p><b>Caso:</b> ${esc(h.cp)}</p><p><b>Qué pasa:</b> ${esc(h.que_pasa)}</p><p><b>Impacto:</b> ${esc(h.impacto)}</p></div>`).join('\n')}` : ''}
+
+${(P.preguntas || []).length ? `<h2>Preguntas para negocio</h2>
+${P.preguntas.map((q) => `<div class="card preg"><h3>${esc(q.id)} · ${esc(q.pregunta)}</h3><p><b>Por qué importa:</b> ${esc(q.por_que)}</p><p><b>Mientras tanto se supuso:</b> ${esc(q.supuesto)}</p></div>`).join('\n')}` : ''}
 
 <h2>Qué cambió frente a los casos recibidos</h2>
 <table><thead><tr><th>Caso</th><th>Cambio y por qué</th></tr></thead><tbody>
@@ -205,7 +209,7 @@ if (P.recibido) fs.copyFileSync(path.join(DIR, P.recibido), path.join(SALIDA, pa
     <div style="display:flex;gap:28px;font:800 30px sans-serif">
       <span style="background:#e2f7c9;color:#1d2130;border-radius:14px;padding:16px 24px">${n('cumple')} ${n('cumple') === 1 ? 'cumple' : 'cumplen'}</span>
       <span style="background:#ffdccf;color:#1d2130;border-radius:14px;padding:16px 24px">${n('no-cumple')} no ${n('no-cumple') === 1 ? 'cumple' : 'cumplen'}</span>
-      <span style="background:#fffccb;color:#1d2130;border-radius:14px;padding:16px 24px">${n('pregunta')} ${n('pregunta') === 1 ? 'pregunta' : 'preguntas'} para negocio</span></div>
+      ${n('pregunta') || (P.preguntas || []).length ? `<span style="background:#fffccb;color:#1d2130;border-radius:14px;padding:16px 24px">${n('pregunta')} ${n('pregunta') === 1 ? 'pregunta' : 'preguntas'} para negocio</span>` : ''}</div>
     <div style="font:400 24px/1.5 sans-serif;margin-top:30px;opacity:.9">${esc(conclusion)}</div>`);
   await navegador.close();
 
@@ -215,15 +219,28 @@ if (P.recibido) fs.copyFileSync(path.join(DIR, P.recibido), path.join(SALIDA, pa
   const partes = [];
   const clip = (entrada, salida, extra) => { execFileSync(ffmpeg, ['-y', '-loglevel', 'error', ...extra, '-i', entrada, ...comun, salida]); partes.push(salida); };
   clip(path.join(tmp, 'portada.png'), path.join(tmp, '00-portada.mp4'), ['-loop', '1', '-t', '4']);
-  pruebas.forEach((p, i) => { if (p.video) clip(p.video, path.join(tmp, `${String(i + 1).padStart(2, '0')}.mp4`), []); });
+  // Capítulos: en qué minuto empieza cada caso (para saltar directo a uno en la presentación).
+  const duracion = (archivo) => { try { return Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', archivo]).toString().trim()) || 0; } catch (e) { return 0; } };
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const capitulos = [];
+  let t = 4;
+  pruebas.forEach((p, i) => {
+    if (!p.video) return;
+    const salida = path.join(tmp, `${String(i + 1).padStart(2, '0')}.mp4`);
+    clip(p.video, salida, []);
+    capitulos.push(`${mmss(t)}  ${p.titulo.replace(/^@/, '')}  ·  ${ETIQUETA[p.estado]}`);
+    t += duracion(salida);
+  });
+  capitulos.push(`${mmss(t)}  Resultado`);
   clip(path.join(tmp, 'cierre.png'), path.join(tmp, '99-cierre.mp4'), ['-loop', '1', '-t', '6']);
   fs.writeFileSync(path.join(tmp, 'lista.txt'), partes.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'));
   execFileSync(ffmpeg, ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'lista.txt'), '-c', 'copy', '-movflags', '+faststart', path.join(SALIDA, 'video-pruebas.mp4')]);
+  fs.writeFileSync(path.join(SALIDA, 'video-capitulos.txt'), `Capítulos de video-pruebas.mp4 (minuto:segundo · caso · resultado)\n\n${capitulos.join('\n')}\n`);
   fs.rmSync(tmp, { recursive: true, force: true });
   fin();
 })().catch((e) => { console.error(e); process.exit(1); });
 
 function fin() {
   console.log(`\n${conclusion}\nTrazabilidad: ${cubiertas}/${lineas} líneas del Gherkin (${traza}%)${noAlcanzadas ? ` · ${noAlcanzadas} no alcanzada(s): el caso se detuvo antes` : ''}${sinPrueba.length ? ' · sin prueba: ' + sinPrueba.join(' · ') : ''}`);
-  console.log(`Entrega: ${path.relative(process.cwd(), SALIDA)}/ (reporte-negocio.html, reporte-negocio.pdf, video-pruebas.mp4, capturas/, .feature)`);
+  console.log(`Entrega: ${path.relative(process.cwd(), SALIDA)}/ (reporte-negocio.html, reporte-negocio.pdf, video-pruebas.mp4, video-capitulos.txt, capturas/, .feature)`);
 }

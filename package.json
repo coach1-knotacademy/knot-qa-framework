@@ -22,6 +22,8 @@
     "proyecto:fondos:ver": "playwright test -c proyectos/fondos-inversion --headed",
     "proyecto:core": "node proyectos/_comun/correr.cjs proyectos/core-bancario",
     "proyecto:core:ver": "playwright test -c proyectos/core-bancario --headed",
+    "proyecto:voz": "node proyectos/_comun/correr.cjs proyectos/voz-cobranza",
+    "proyecto:voz:ver": "playwright test -c proyectos/voz-cobranza --headed",
     "parabank": "playwright test --project=parabank --workers=1",
     "parabank:ver": "playwright test --project=parabank --workers=1 --headed",
     "toolshop": "playwright test --project=toolshop",
