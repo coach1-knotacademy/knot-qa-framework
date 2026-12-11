@@ -19,7 +19,7 @@ Cada carpeta es el proyecto final de un equipo: su Gherkin, sus pruebas con las 
 1. Copiar `fondos-inversion/` con el nombre del proyecto. Poner el Gherkin recibido en `especificaciones/recibido-v1.feature` tal como llegó.
 2. Escribir la versión que corre (`especificaciones/<proyecto>.feature`): mismos ID e ideas, con un dato exacto en cada Entonces.
 3. Ajustar las capas (`src/`) y la app de práctica (`app/`), o apuntar las páginas a un sistema que ya exista.
-4. Llenar `proyecto.json`: objetivo, reglas con su origen, preguntas para negocio y qué cambió frente a lo recibido.
+4. Llenar `proyecto.json`: objetivo, reglas con su origen, preguntas para negocio y qué cambió frente a lo recibido. `motivo_pregunta` es la frase del resumen para las preguntas (si falta: «el resultado esperado no se puede calcular con los datos del caso»).
 5. Un script en `package.json`: `node proyectos/_comun/correr.cjs proyectos/<proyecto>`.
 
 ## Dos formas de tratar los datos que no coinciden
