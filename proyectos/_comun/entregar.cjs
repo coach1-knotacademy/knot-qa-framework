@@ -192,7 +192,7 @@ if (P.recibido) fs.copyFileSync(path.join(DIR, P.recibido), path.join(SALIDA, pa
   const { chromium } = require(path.join(RAIZ_REPO, 'node_modules', '@playwright/test'));
   const navegador = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined });
   const pagina = await navegador.newPage({ viewport: { width: 1280, height: 720 } });
-  await pagina.goto('file://' + path.join(SALIDA, 'reporte-negocio.html'));
+  await pagina.goto(require('url').pathToFileURL(path.join(SALIDA, 'reporte-negocio.html')).href); // también en Windows (C:\…)
   await pagina.pdf({ path: path.join(SALIDA, 'reporte-negocio.pdf'), format: 'A4', printBackground: true, margin: { top: '14mm', bottom: '14mm', left: '10mm', right: '10mm' } });
 
   const tarjeta = async (archivo, cuerpo) => {

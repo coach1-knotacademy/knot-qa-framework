@@ -15,7 +15,7 @@ Queda en `entrega/`:
 | Archivo | Para quién |
 |---|---|
 | `reporte-negocio.html` y `.pdf` | Negocio: resultado por caso, evidencia, preguntas abiertas y qué cambió frente a lo recibido |
-| `video-pruebas.mp4` | La presentación: todos los casos en orden, con la línea del Gherkin en pantalla (necesita ffmpeg) |
+| `video-pruebas.mp4` y `video-capitulos.txt` | La presentación: todos los casos en orden, con la línea del Gherkin en pantalla; los capítulos dicen en qué minuto empieza cada caso (necesita ffmpeg) |
 | `recibido-v1.feature` y `fondos.feature` | El antes y el después de los casos |
 | `capturas/` | La pantalla final de cada caso |
 
