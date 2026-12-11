@@ -228,7 +228,7 @@ if (P.recibido) fs.copyFileSync(path.join(DIR, P.recibido), path.join(SALIDA, pa
     if (!p.video) return;
     const salida = path.join(tmp, `${String(i + 1).padStart(2, '0')}.mp4`);
     clip(p.video, salida, []);
-    capitulos.push(`${mmss(t)}  ${p.titulo.replace(/^@/, '')}  ·  ${ETIQUETA[p.estado]}`);
+    capitulos.push(`${mmss(t)}  ${p.titulo.replace(/@(\S+)\s*/g, (m, tag) => (/^CP-\d+$/.test(tag) ? tag + ' ' : ''))}  ·  ${ETIQUETA[p.estado]}`);
     t += duracion(salida);
   });
   capitulos.push(`${mmss(t)}  Resultado`);
