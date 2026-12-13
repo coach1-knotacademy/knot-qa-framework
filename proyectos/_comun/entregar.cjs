@@ -213,8 +213,12 @@ if (P.recibido) fs.copyFileSync(path.join(DIR, P.recibido), path.join(SALIDA, pa
     <div style="font:400 24px/1.5 sans-serif;margin-top:30px;opacity:.9">${esc(conclusion)}</div>`);
   await navegador.close();
 
+  // Un video de una corrida anterior no puede quedar como si fuera de esta.
+  for (const viejo of ['video-pruebas.mp4', 'video-capitulos.txt']) fs.rmSync(path.join(SALIDA, viejo), { force: true });
+  const sinVideo = () => { fs.rmSync(tmp, { recursive: true, force: true }); return fin(); };
+  if (!pruebas.some((p) => p.video)) { console.log('Esta corrida no grabó video (falta el ffmpeg de Playwright): el reporte y las capturas están listos.'); return sinVideo(); }
   let ffmpeg = 'ffmpeg';
-  try { execFileSync(ffmpeg, ['-version'], { stdio: 'ignore' }); } catch (e) { console.log('Sin ffmpeg: el reporte está listo; los videos por caso quedan en resultados/ejecucion/.'); return fin(); }
+  try { execFileSync(ffmpeg, ['-version'], { stdio: 'ignore' }); } catch (e) { console.log('Sin ffmpeg en el equipo: el reporte está listo; el video de cada caso queda en resultados/ejecucion/ (video.webm, se abre con el navegador).'); return sinVideo(); }
   const comun = ['-r', '25', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1', '-an'];
   const partes = [];
   const clip = (entrada, salida, extra) => { execFileSync(ffmpeg, ['-y', '-loglevel', 'error', ...extra, '-i', entrada, ...comun, salida]); partes.push(salida); };
@@ -242,5 +246,6 @@ if (P.recibido) fs.copyFileSync(path.join(DIR, P.recibido), path.join(SALIDA, pa
 
 function fin() {
   console.log(`\n${conclusion}\nTrazabilidad: ${cubiertas}/${lineas} líneas del Gherkin (${traza}%)${noAlcanzadas ? ` · ${noAlcanzadas} no alcanzada(s): el caso se detuvo antes` : ''}${sinPrueba.length ? ' · sin prueba: ' + sinPrueba.join(' · ') : ''}`);
-  console.log(`Entrega: ${path.relative(process.cwd(), SALIDA)}/ (reporte-negocio.html, reporte-negocio.pdf, video-pruebas.mp4, video-capitulos.txt, capturas/, .feature)`);
+  const hay = ['reporte-negocio.html', 'reporte-negocio.pdf', 'video-pruebas.mp4', 'video-capitulos.txt', 'capturas'].filter((f) => fs.existsSync(path.join(SALIDA, f)));
+  console.log(`Entrega: ${path.relative(process.cwd(), SALIDA)}/ (${hay.map((f) => (f === 'capturas' ? 'capturas/' : f)).join(', ')}, .feature)`);
 }

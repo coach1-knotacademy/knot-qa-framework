@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { videoDelProyecto } from '../_comun/grabacion';
 import { entorno } from './src/config/entorno';
 
 /**
@@ -23,7 +24,7 @@ export default defineConfig({
     channel: process.env.PW_CHANNEL || undefined,
     baseURL: entorno.urlBase,
     viewport: { width: 1280, height: 720 },
-    video: { mode: 'on', size: { width: 1280, height: 720 } },
+    video: videoDelProyecto(), // sin el ffmpeg de Playwright, sin video (y avisa): ver _comun/grabacion.ts
     screenshot: 'on',
     trace: 'retain-on-failure',
     launchOptions: { slowMo: entorno.lento },
