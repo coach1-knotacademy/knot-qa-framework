@@ -1,0 +1,6 @@
+# Llamada de ejemplo, ficticia y anonimizada.
+Agente: Buenos días, habla Lía de Servicios Los Alisos. Esta llamada está siendo grabada. ¿Hablo con [CLIENTE]?
+Cliente: Sí, señora, soy yo.
+Agente: Le llamo por un pago pendiente de noventa y cinco mil pesos.
+Cliente: No, eso ya lo pagué el 3 de noviembre por la aplicación, tengo el comprobante.
+Agente: Entiendo, gracias por avisarnos. Voy a dejar la novedad para que lo revisen y no le vuelvan a llamar por esto. Que tenga buen día.

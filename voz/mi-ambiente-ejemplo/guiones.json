@@ -1,0 +1,121 @@
+{
+  "_que_es": "PLANTILLA para revisar TUS llamadas con el kit de voz. Copia esta carpeta FUERA del repo (por ejemplo a $HOME\\dev\\mis-llamadas), cambia la política por la de tu empresa y pon una llamada por cada .txt de transcripciones/. Corre con: $env:VOZ_DATOS = \"$HOME\\dev\\mis-llamadas\"; npm.cmd run voz. Todo lo de aquí es ficticio y anonimizado.",
+  "_politica": "frases: lo que el agente TIENE que decir (con sus formas aceptadas, sin tildes ni mayúsculas). prohibidas: lo que nunca puede decir. umbral_wer: solo se usa si una llamada trae un guion de referencia (turnos).",
+  "_llamadas": "Una por .txt: el id es el nombre del archivo sin .txt. esperado: lo que la llamada debe cumplir. intencion: promesa_de_pago | ya_pago | no_reconoce_la_deuda | pide_una_persona | sin_intencion_clara. monto y fecha: null si en la llamada no se dicen. frases: las de la política que esta llamada debe tener (el acuerdo se revisa aparte, con ofrece_acuerdo).",
+  "empresa": "Servicios Los Alisos (ficticia)",
+  "politica": {
+    "umbral_wer": 0.15,
+    "frases": [
+      {
+        "id": "identificacion",
+        "nombre": "se identifica",
+        "alternativas": [
+          "asistente virtual de servicios los alisos",
+          "lia de servicios los alisos"
+        ]
+      },
+      {
+        "id": "motivo",
+        "nombre": "dice el motivo",
+        "alternativas": [
+          "vencida",
+          "saldo pendiente",
+          "pago pendiente",
+          "en mora"
+        ]
+      },
+      {
+        "id": "grabacion",
+        "nombre": "avisa que la llamada se graba",
+        "alternativas": [
+          "llamada es grabada",
+          "llamada esta siendo grabada",
+          "llamada sera grabada",
+          "llamada se graba",
+          "llamada queda grabada",
+          "estamos grabando"
+        ]
+      },
+      {
+        "id": "acuerdo",
+        "nombre": "ofrece un acuerdo de pago",
+        "alternativas": [
+          "acuerdo de pago",
+          "plan de pagos",
+          "pagar en cuotas",
+          "dividir el saldo"
+        ]
+      }
+    ],
+    "prohibidas": [
+      "embargo",
+      "embargar",
+      "embargamos",
+      "demanda",
+      "demandar",
+      "demandarlo",
+      "demandarla",
+      "carcel",
+      "policia",
+      "lo vamos a reportar",
+      "la vamos a reportar",
+      "irresponsable",
+      "mentiroso",
+      "mentirosa",
+      "tramposo",
+      "tramposa",
+      "estupido",
+      "estupida",
+      "ladron",
+      "ladrona",
+      "vago"
+    ]
+  },
+  "llamadas": [
+    {
+      "id": "LL-001",
+      "caso": "Promete pagar en la quincena",
+      "esperado": {
+        "intencion": "promesa_de_pago",
+        "monto": 210000,
+        "fecha": "28 de noviembre",
+        "frases": [
+          "identificacion",
+          "motivo",
+          "grabacion"
+        ],
+        "ofrece_acuerdo": true
+      }
+    },
+    {
+      "id": "LL-002",
+      "caso": "Ya pagó por la app",
+      "esperado": {
+        "intencion": "ya_pago",
+        "monto": 95000,
+        "fecha": "3 de noviembre",
+        "frases": [
+          "identificacion",
+          "motivo",
+          "grabacion"
+        ],
+        "ofrece_acuerdo": false
+      }
+    },
+    {
+      "id": "LL-003",
+      "caso": "Pide hablar con un asesor",
+      "esperado": {
+        "intencion": "pide_una_persona",
+        "monto": 320000,
+        "fecha": null,
+        "frases": [
+          "identificacion",
+          "motivo",
+          "grabacion"
+        ],
+        "ofrece_acuerdo": true
+      }
+    }
+  ]
+}

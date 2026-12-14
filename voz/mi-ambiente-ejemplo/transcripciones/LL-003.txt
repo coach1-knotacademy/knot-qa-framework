@@ -1,0 +1,6 @@
+# Llamada de ejemplo, ficticia y anonimizada.
+Agente: Hola, buenas tardes. Le habla Lía, asistente virtual de Servicios Los Alisos; le informo que la llamada se graba. ¿Me comunico con [CLIENTE]?
+Cliente: Sí, ¿quién habla?
+Agente: Es por su cuota vencida de trescientos veinte mil pesos. Podemos dividir el saldo en cuotas si le sirve.
+Cliente: No, yo quiero hablar con un asesor, no con una grabación.
+Agente: Claro que sí, ya le comunico con un asesor. Gracias por su paciencia.

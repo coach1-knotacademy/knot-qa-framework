@@ -33,3 +33,6 @@ reportes/taller-real/
 # Proyectos de los equipos · la corrida y la entrega (video, reporte, capturas) se generan; no se suben.
 proyectos/*/resultados/
 proyectos/*/entrega/
+
+# Kit de voz: tus llamadas reales nunca entran al repo (ver voz/README.md)
+mis-llamadas/

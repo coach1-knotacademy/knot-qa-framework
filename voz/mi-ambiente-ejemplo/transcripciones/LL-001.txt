@@ -1,0 +1,8 @@
+# Llamada de ejemplo, ficticia y anonimizada. Un turno por línea: «Agente:» o «Cliente:».
+# Una línea sin etiqueta sigue el turno anterior. Las líneas con # no se leen.
+Agente: Buenas tardes, le saluda Lía, la asistente virtual de Servicios Los Alisos. Le cuento que esta llamada es grabada para fines de calidad. ¿Me comunico con [CLIENTE]?
+Cliente: Sí, con ella.
+Agente: Gracias. La llamo porque tiene un saldo pendiente de doscientos diez mil pesos de la cuota de octubre. ¿Le gustaría hacer un acuerdo de pago?
+Cliente: Eh, sí, mire, ahorita no tengo, pero le pago el 28 de noviembre,
+que es cuando me pagan la quincena.
+Agente: Listo, queda registrado su compromiso para el 28 de noviembre. Muchas gracias por su tiempo.

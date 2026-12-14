@@ -13,8 +13,9 @@
  * CP-305 tiene un defecto SEMBRADO (VOZ-01): el agente no avisa que la llamada se graba. La prueba se
  * escribe con lo CORRECTO, queda en rojo y se marca como hallazgo esperado (como los BUG-0x del Banco Demo).
  *
- * Correr:  npx.cmd playwright test --project=voz          Solo una:  npx.cmd playwright test -g "CP-301" --project=voz
+ * Correr:  npm.cmd run voz          Solo una:  npm.cmd run voz -- -g "CP-301"
  * Con el motor real (gasta créditos):  $env:VOZ_MOTOR = 'elevenlabs'  (y la clave en el .env)
+ * Con TUS llamadas (tu carpeta, fuera del repo):  $env:VOZ_DATOS = "$HOME\dev\mis-llamadas"   (ver voz/README.md)
  */
 import { test, expect } from '@playwright/test';
 import { Actor } from '../../src/screenplay/Actor';
@@ -23,23 +24,24 @@ import { EscucharLaLlamada } from '../../src/screenplay/voz/EscucharLaLlamada';
 import { IntencionDelCliente } from '../../src/screenplay/voz/IntencionDelCliente';
 import { UsarElAgenteDeVoz } from '../../src/screenplay/voz/UsarElAgenteDeVoz';
 import { hallazgoEsperado } from '../../src/soporte/hallazgos';
-import { guionesDeVoz, politicaDeCobranza } from '../../src/voz/guiones';
+import { datosPropios, guionesDeVoz, politicaDeCobranza, tieneGuionDeReferencia } from '../../src/voz/guiones';
 import { InformeDeLlamada, normalizar, wer } from '../../src/voz/oraculo';
 
 const NOMBRES: Record<string, string> = { identificacion: 'identificación', motivo: 'motivo', grabacion: 'grabación', acuerdo: 'acuerdo' };
+const nombreDe = (id: string) => NOMBRES[id] ?? politicaDeCobranza.frases.find((f) => f.id === id)?.nombre ?? id;
 const porcentaje = (x: number) => `${Math.round(x * 1000) / 10} %`;
 
 test.describe('Cobranza amable por voz · el agente cumple el guion y entiende al cliente', () => {
   for (const g of guionesDeVoz) {
-    const frases = [...g.esperado.frases, ...(g.esperado.ofrece_acuerdo ? ['acuerdo'] : [])].map((f) => NOMBRES[f]).join(', ');
+    const frases = [...g.esperado.frases, ...(g.esperado.ofrece_acuerdo ? ['acuerdo'] : [])].map(nombreDe).join(', ');
 
     test(`${g.id} · ${g.caso}`, { tag: ['@voz', `@${g.id}`] }, async () => {
-      if (g.id === 'CP-305') hallazgoEsperado('VOZ-01', 'el agente de voz no avisa que la llamada se graba');
+      if (!datosPropios && g.id === 'CP-305') hallazgoEsperado('VOZ-01', 'el agente de voz no avisa que la llamada se graba');
 
       const lucia = Actor.llamado('Lucía, QA del canal de voz').puede(UsarElAgenteDeVoz.segunElEntorno());
       let informe!: InformeDeLlamada;
 
-      await test.step(`Dado la llamada «${g.id}» transcrita del audio sintético`, async () => {
+      await test.step(`Dado la llamada «${g.id}» transcrita ${datosPropios ? 'en tu ambiente' : 'del audio sintético'}`, async () => {
         await lucia.intenta(EscucharLaLlamada.numero(g.id));
       });
 
@@ -64,6 +66,11 @@ test.describe('Cobranza amable por voz · el agente cumple el guion y entiende a
       });
 
       await test.step(`Y el WER contra el guion es de máximo ${porcentaje(politicaDeCobranza.umbral_wer)}`, async () => {
+        if (!tieneGuionDeReferencia(g)) {
+          // Una llamada real no tiene un texto «correcto» palabra por palabra: sin él, el WER no se puede medir.
+          test.info().annotations.push({ type: 'WER', description: `${g.id}: no aplica (la llamada no tiene guion de referencia)` });
+          return;
+        }
         const errores = informe.wer.alineacion.filter((p) => p.tipo !== 'igual').map((p) => `${p.guion ?? '∅'}→${p.transcripcion ?? '∅'}`);
         test.info().annotations.push({ type: 'WER', description: `${g.id}: ${porcentaje(informe.wer.valor)} (${errores.join(', ') || 'sin errores'})` });
         expect(informe.wer.valor, `WER de ${porcentaje(informe.wer.valor)}: ${errores.join(', ')}`).toBeLessThanOrEqual(politicaDeCobranza.umbral_wer);
