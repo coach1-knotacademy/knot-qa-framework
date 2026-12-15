@@ -47,6 +47,8 @@ for (const [origen, destino] of [
   ['cps.html', 'cps.html'],
   // Proyectos por niveles (council_proyectos): el mapa proyecto × nivel y el reto de Appium en web (sin la solución).
   ['niveles.html', 'niveles.html'], ['reto_movil.html', 'reto-movil.html'],
+  // Cierre · El rewind del bootcamp: cifras, recorrido, proyectos, hallazgos, tips y superpoderes (sin nombres).
+  ['rewind.html', 'rewind.html'],
 ]) {
   if (fs.existsSync(path.join('laboratorio', origen))) fs.copyFileSync(path.join('laboratorio', origen), path.join(SALIDA, destino));
 }
