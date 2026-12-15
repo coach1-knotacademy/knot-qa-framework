@@ -314,7 +314,7 @@ pre.code .k { color:#c4a7ff; } pre.code .s { color:#a6e57a; } pre.code .c { colo
 .mio .sp-in { min-height:300px; }
 .mio .sp-in > .frente { padding:24px 26px; background:var(--neon); box-shadow:8px 8px 0 var(--ink); display:flex; flex-direction:column; gap:10px; }
 .mio .frente small { font:600 12px var(--f-mono); text-transform:uppercase; letter-spacing:.08em; }
-.mio .frente b { font:400 clamp(30px,3.4vw,46px)/1.02 var(--f-display); letter-spacing:-.02em; }
+.mio .frente b { font:400 clamp(28px,3vw,42px)/1.02 var(--f-display); letter-spacing:-.02em; overflow-wrap:anywhere; hyphens:auto; }
 .mio .frente .ley { font-size:18px; font-weight:800; color:var(--ink); margin:0; }
 .mio .frente .por { font-size:15.5px; line-height:1.45; border-top:2px dashed rgba(29,33,48,.4); padding-top:10px; }
 .mio .frente .btn { margin-top:auto; align-self:flex-start; }
@@ -370,6 +370,19 @@ pre.code .k { color:#c4a7ff; } pre.code .s { color:#a6e57a; } pre.code .c { colo
   .ses { min-height:0; padding:10px 6px; } .ses span { display:none; } .ses b { font-size:18px; text-align:center; }
   .feature { min-height:0; font-size:12.5px; padding:16px; }
   .poster { min-height:0; transform:none; }
+}
+@media (max-height:780px) and (min-width:761px) {
+  .slide { padding-top:66px; padding-bottom:84px; }
+  h2 { font-size:clamp(28px,3.6vw,46px); }
+  .lead { margin-top:10px; font-size:16px; }
+  .proyectos, .recursos, .hallazgos, .ahorro, .capas-wrap, .reglas-wrap, .sp-zona, .futuro { margin-top:14px; }
+  .proy p, .rec p { font-size:13px; } .proy { padding:12px 14px; } .rec { padding:12px 14px; }
+  .bug p { font-size:14px; } .bug { padding:12px 13px; gap:6px; }
+  .gigante { font-size:clamp(120px,30vh,300px); }
+  .portada h1 { font-size:clamp(60px,9vw,140px); }
+  .poster { min-height:280px; } .feature { min-height:0; }
+  .mio .sp-in { min-height:0; }
+  .calc .fila { margin-top:8px; } .calc .total { margin-top:12px; }
 }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation-duration:.01ms !important; animation-delay:0ms !important; transition-duration:.01ms !important; }
@@ -830,6 +843,7 @@ function pararAuto() {
   const barra = $('#auto'); barra.style.transition = 'none'; barra.style.width = '0';
 }
 $('#reproducir').addEventListener('click', empezarAuto);
+$('#deck').addEventListener('pointerdown', e => { if (!e.target.closest('#reproducir')) pararAuto(); });
 $('#pausa').addEventListener('click', pararAuto);
 
 /* ── 1 · Portada ── */
@@ -1053,7 +1067,7 @@ async function dibujarTarjeta() {
   x.fillStyle = '#1d2130'; x.font = '600 28px "JetBrains Mono"'; x.fillText('MI SUPERPODER', -cw / 2 + 60, y);
   let tam = 92; x.font = `400 ${tam}px "Archivo Black"`;
   let lineas = envolver(x, sp[0], cw - 120);
-  while (lineas.length > 3 && tam > 60) { tam -= 8; x.font = `400 ${tam}px "Archivo Black"`; lineas = envolver(x, sp[0], cw - 120); }
+  while ((lineas.length > 3 || lineas.some(l => x.measureText(l).width > cw - 120)) && tam > 52) { tam -= 6; x.font = `400 ${tam}px "Archivo Black"`; lineas = envolver(x, sp[0], cw - 120); }
   y += 24;
   lineas.forEach(l => { y += tam * 1.04; x.fillText(l, -cw / 2 + 60, y); });
   x.font = '700 40px Nunito'; y += 26;
